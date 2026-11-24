@@ -25,10 +25,17 @@ resources:
 keda:
   enabled: true
   minReplicas: 1
-  maxReplicas: 6
+  # Lab capacity budget: payments, ledger and risk at 4 x 250m plus cases and agent leave room for one
+  # surge pod on the 8-vCPU node next to the platform. At 6 each, a rollout under load could not schedule.
+  maxReplicas: 4
   lagThreshold: 100
 
 # No HTTP callers inside the cluster: /reconciliation and /accounts are for operators (kubectl port-forward).
 networkPolicy:
   ingress:
     fromServices: []
+
+# Consumers per pod (src/Vigil.Messaging): partitions spread over more threads, order per partition kept.
+# One per pod made the saga queue at 100 payments/s on the lab (docs/load-tests.md).
+env:
+  Kafka__ConsumersPerInstance: "4"

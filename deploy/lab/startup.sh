@@ -121,7 +121,13 @@ sysctl --system >/dev/null
 #    Changing metadata vigil-k3s-version and rebooting upgrades in place.
 # ---------------------------------------------------------------------------------------------------------------------
 install -d -m 0755 /etc/rancher/k3s
-cat > /etc/rancher/k3s/config.yaml <<'EOF'
+# The node name is fixed on first boot and never derived again. Ubuntu on GCE reported the FQDN as the hostname on
+# the first boot and the short name after a spot restart; k3s then registered a second node, and the local-path
+# volumes of Postgres and Kafka (pinned to the first node's name) could not be mounted.
+[[ -s /etc/vigil/node-name ]] || hostname -f > /etc/vigil/node-name
+NODE_NAME="$(head -n1 /etc/vigil/node-name)"
+cat > /etc/rancher/k3s/config.yaml <<EOF
+node-name: "${NODE_NAME}"
 write-kubeconfig-mode: "0600"
 # No ingress controller and no ServiceLB: nothing is published unless expose.ps1 opens a NodePort for one IP.
 disable:

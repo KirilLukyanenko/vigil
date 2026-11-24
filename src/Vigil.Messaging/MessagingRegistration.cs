@@ -16,6 +16,9 @@ public sealed class MessagingOptions
 
     /// <summary>Create topics at startup. On for local runs; in Kubernetes, Strimzi KafkaTopic resources own them.</summary>
     public bool EnsureTopics { get; init; }
+
+    /// <summary>Consumers per process for each registration (<c>Kafka:ConsumersPerInstance</c>, 1-12).</summary>
+    public int ConsumersPerInstance { get; init; } = 1;
 }
 
 public static class MessagingRegistration
@@ -29,6 +32,7 @@ public static class MessagingRegistration
             BootstrapServers = configuration.GetConnectionString("kafka")
                 ?? throw new InvalidOperationException("ConnectionStrings:kafka is not set"),
             EnsureTopics = configuration.GetValue("Kafka:EnsureTopics", false),
+            ConsumersPerInstance = Math.Clamp(configuration.GetValue("Kafka:ConsumersPerInstance", 1), 1, 12),
         };
         services.AddSingleton(options);
         services.AddSingleton<MessagingTelemetry>();
@@ -62,7 +66,16 @@ public static class MessagingRegistration
     {
         services.AddScoped<THandler>();
         var registration = new ConsumerRegistration(groupId, topics, typeof(THandler));
-        services.AddSingleton<IHostedService>(sp => ActivatorUtilities.CreateInstance<KafkaConsumerService>(sp, registration));
+        // Each consumer handles its partitions one message at a time (that is what keeps per-account order).
+        // Several consumers per process spread the partitions over more threads; order still holds, because a
+        // partition belongs to exactly one consumer of the group. Measured on the lab: one consumer per pod
+        // left the saga queueing at 100 payments/s.
+        var options = (MessagingOptions?)services.LastOrDefault(d => d.ServiceType == typeof(MessagingOptions))?.ImplementationInstance
+            ?? throw new InvalidOperationException("Call AddVigilMessaging before AddKafkaConsumer");
+        for (int i = 0; i < options.ConsumersPerInstance; i++)
+        {
+            services.AddSingleton<IHostedService>(sp => ActivatorUtilities.CreateInstance<KafkaConsumerService>(sp, registration));
+        }
         services.AddSingleton(registration);
         return services;
     }

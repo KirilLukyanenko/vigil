@@ -27,3 +27,8 @@ networkPolicy:
   ingress:
     # The agent reads cases over HTTP.
     fromServices: [agent]
+
+# Consumers per pod (src/Vigil.Messaging): partitions spread over more threads, order per partition kept.
+# One per pod made the saga queue at 100 payments/s on the lab (docs/load-tests.md).
+env:
+  Kafka__ConsumersPerInstance: "4"
