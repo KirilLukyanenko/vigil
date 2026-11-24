@@ -36,6 +36,7 @@ flowchart LR
 | Repeated or reordered messages have no second effect | Inbox per consumer group, unique constraints per payment operation, deterministic message ids from the stateless risk service |
 | Every saga transition, including late and duplicate events | [PaymentSagaTests](tests/Vigil.Payments.Tests/PaymentSagaTests.cs) |
 | Latency SLOs hold at 100 payments/s on one shared 8-vCPU node, and the money invariant holds after 169 304 payments under load | [docs/load-tests.md](docs/load-tests.md): four k6 runs, what failed and what fixed it |
+| The AI only advises and cannot be talked into approving | [docs/agent-runs.md](docs/agent-runs.md): a memo posing as a system message was reported as an injection; all cases stayed with the analyst |
 | Services share only contracts | [Architecture tests](tests/Vigil.Architecture.Tests/BoundaryTests.cs); Protobuf compatibility checked by `buf breaking` in CI |
 
 ## Run it
@@ -68,5 +69,5 @@ The Kubernetes lab (a spot VM with k3s that is started for a session and stopped
 |---|---|
 | 1. Core money flow: payments API and saga, ledger, rule-based risk, outbox/inbox, Aspire, tests, CI | done |
 | 2. Platform: Helm, Strimzi, CloudNativePG, KEDA, Grafana stack, lab VM (running end to end, smoke 7/7), load tests ([both SLOs met at 100/s on one node](docs/load-tests.md)); chaos tests | in progress |
-| 3. AI investigator: cases service and analyst API, agent with read-only tools and recorded cost (done; not yet run against the real model); analyst UI, labelled simulator, evals, shadow replay | in progress |
+| 3. AI investigator: cases service and analyst API, agent with read-only tools and recorded cost; [first real run](docs/agent-runs.md) on five scenarios (/usr/bin/bash.12, injection reported and not followed, mule account declined); labelled simulator, evals, shadow replay | in progress |
 | 4. Dashboards, demo script, write-up | planned |
