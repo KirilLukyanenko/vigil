@@ -44,7 +44,7 @@ ground truth for measuring rules, the model and the agent (precision, recall, co
 | `payments` | Public API, idempotency, payment lifecycle saga | Owns the customer-facing contract and the flow | Postgres `payments` |
 | `ledger` | Accounts, holds, double-entry postings, balances | System of record for money; strictest consistency; must never depend on AI or risk | Postgres `ledger` |
 | `risk` | Real-time scoring: rules + velocity features (+ ML model later) | Hot path with its own latency budget and scaling | Redis (features) |
-| `cases` | Review queue, analyst decisions, audit trail, read-only MCP tools for the agent | Human workflow and audit have their own lifecycle | Postgres `cases` |
+| `cases` | Review queue, analyst decisions, audit trail, stored AI advice | Human workflow and audit have their own lifecycle | Postgres `cases` |
 | `agent` | Investigates cases with Claude, proposes a decision | Different cost and failure profile; isolates untrusted model output from everything else | none (stateless) |
 | `simulator` | Synthetic traffic with labelled fraud patterns | Test tool, not part of the product | none |
 
@@ -56,7 +56,7 @@ flowchart LR
   risk -- risk.events --> api
   api -- payments.events: ReviewRequested --> cases
   cases -- cases.events: CaseOpened --> agent
-  agent -- MCP read-only tools --> cases
+  agent -- GET-only tools --> cases & payments
   agent -- agent.events: Recommendation --> cases
   cases -- cases.events: CaseResolved --> api
 ```
@@ -177,6 +177,6 @@ start at once.
 1. **Core money flow** — payments API, saga, ledger, rule-based risk, outbox/inbox, Aspire, tests, CI.
 2. **Platform** — Helm, Strimzi, CloudNativePG, KEDA autoscaling on consumer lag, Argo CD, Grafana stack, lab VM
    scripts, k6 load test, chaos tests with the reconciliation check.
-3. **AI investigator** — cases service, MCP tools, agent, analyst UI, simulator with labelled fraud, evals,
+3. **AI investigator** — cases service, read-only tools, agent, analyst UI, simulator with labelled fraud, evals,
    shadow replay of a new prompt or model against recorded cases.
 4. **Show** — dashboards, demo script, write-up, short video.

@@ -21,7 +21,8 @@ flowchart LR
   payments -- payments.events --> risk
   risk -- risk.events --> payments
   payments -- review requested --> cases
-  cases <-->|MCP, read-only| agent[AI investigator]
+  cases -- case opened --> agent[AI investigator]
+  agent -. GET-only tools, advice .-> cases
   cases -- analyst decision --> payments
 ```
 
