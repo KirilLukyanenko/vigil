@@ -97,7 +97,7 @@ nobody finished.
 | `ledger.events.v1` | account | ledger → payments | FundsReserved, FundsReservationFailed, FundsCaptured, FundsReleased |
 | `risk.events.v1` | payer account | risk → payments | RiskAssessed |
 | `cases.events.v1` | payer account | cases → payments, agent | CaseOpened, CaseResolved |
-| `agent.events.v1` | payer account | agent → cases | RecommendationMade |
+| `agent.events.v1` | payer account | agent → cases (group `cases-agent`) | RecommendationMade |
 
 - 12 partitions per topic, replication factor 3 in the lab cluster, `min.insync.replicas=2`, producers with
   `acks=all` and idempotence on.
