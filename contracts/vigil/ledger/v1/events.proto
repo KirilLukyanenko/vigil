@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package vigil.ledger.v1;
+
+import "vigil/common/v1/money.proto";
+
+option csharp_namespace = "Vigil.Contracts.Ledger.V1";
+
+// Topic ledger.events.v1, key = payer account id.
+
+message FundsReserved {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  vigil.common.v1.Money amount = 3;
+  int64 journal_entry_id = 4;
+}
+
+message FundsReservationFailed {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  // insufficient_funds, account_not_found, payee_not_found, currency_mismatch
+  string reason = 3;
+}
+
+message FundsCaptured {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  vigil.common.v1.Money amount = 3;
+  int64 journal_entry_id = 4;
+}
+
+message FundsReleased {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  vigil.common.v1.Money amount = 3;
+  int64 journal_entry_id = 4;
+}

@@ -1,0 +1,81 @@
+using System.Diagnostics.Metrics;
+using Dapper;
+using Npgsql;
+
+namespace Vigil.Ledger;
+
+/// <summary>
+/// The ledger's invariants, recomputed from the journal. Every count except <see cref="OpenHolds"/> must be zero;
+/// load and chaos tests use this as their oracle (ADR-011).
+/// </summary>
+public sealed record ReconciliationReport(
+    long UnbalancedEntries,
+    long CachedBalanceMismatches,
+    long NegativeCachedBalances,
+    long SettlementsWithoutReservation,
+    long NegativeHolds,
+    long OpenHolds,
+    DateTimeOffset CheckedAt)
+{
+    public bool Healthy => UnbalancedEntries == 0 && CachedBalanceMismatches == 0 && NegativeCachedBalances == 0
+                           && SettlementsWithoutReservation == 0 && NegativeHolds == 0;
+
+    public static async Task<ReconciliationReport> RunAsync(NpgsqlDataSource dataSource, TimeProvider time, CancellationToken ct)
+    {
+        await using NpgsqlConnection connection = await dataSource.OpenConnectionAsync(ct);
+        // REPEATABLE READ: all checks see one snapshot, so in-flight payments cannot produce false alarms.
+        await using NpgsqlTransaction tx = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var counts = await connection.QuerySingleAsync<Counts>(new CommandDefinition(
+            """
+            SELECT
+              (SELECT count(*) FROM (SELECT 1 FROM postings GROUP BY entry_id, currency HAVING sum(amount_minor) <> 0) u) AS Unbalanced,
+              (SELECT count(*) FROM accounts a WHERE a.cached AND a.balance_minor <>
+                  COALESCE((SELECT sum(p.amount_minor) FROM postings p WHERE p.account_id = a.id), 0)) AS Mismatches,
+              (SELECT count(*) FROM accounts WHERE cached AND balance_minor < 0) AS Negative,
+              (SELECT count(*) FROM journal_entries s WHERE s.operation IN ('capture', 'release') AND NOT EXISTS
+                  (SELECT 1 FROM journal_entries r WHERE r.payment_id = s.payment_id AND r.operation = 'reserve')) AS Orphans,
+              (SELECT count(*) FROM (SELECT p.account_id FROM postings p JOIN accounts a ON a.id = p.account_id
+                  WHERE a.kind = 'holds' GROUP BY p.account_id HAVING sum(p.amount_minor) < 0) h) AS NegativeHolds,
+              (SELECT count(*) FROM journal_entries r WHERE r.operation = 'reserve' AND NOT EXISTS
+                  (SELECT 1 FROM journal_entries s WHERE s.payment_id = r.payment_id AND s.operation IN ('capture', 'release'))) AS OpenHolds
+            """, transaction: tx, cancellationToken: ct));
+        return new ReconciliationReport(counts.Unbalanced, counts.Mismatches, counts.Negative, counts.Orphans,
+            counts.NegativeHolds, counts.OpenHolds, time.GetUtcNow());
+    }
+
+    private sealed record Counts(long Unbalanced, long Mismatches, long Negative, long Orphans, long NegativeHolds, long OpenHolds);
+}
+
+/// <summary>Runs the reconciliation every 30 seconds and exports it as gauges (alert when any is above zero).</summary>
+public sealed class ReconciliationService(NpgsqlDataSource dataSource, TimeProvider time, IMeterFactory meters,
+    ILogger<ReconciliationService> logger) : BackgroundService
+{
+    private ReconciliationReport? _last;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        Meter meter = meters.Create("Vigil.Ledger");
+        meter.CreateObservableGauge("vigil.ledger.unbalanced_entries", () => _last?.UnbalancedEntries ?? 0);
+        meter.CreateObservableGauge("vigil.ledger.cached_balance_mismatches", () => _last?.CachedBalanceMismatches ?? 0);
+        meter.CreateObservableGauge("vigil.ledger.settlements_without_reservation", () => _last?.SettlementsWithoutReservation ?? 0);
+        meter.CreateObservableGauge("vigil.ledger.open_holds", () => _last?.OpenHolds ?? 0);
+
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), time);
+        do
+        {
+            try
+            {
+                _last = await ReconciliationReport.RunAsync(dataSource, time, stoppingToken);
+                if (!_last.Healthy)
+                {
+                    logger.LogCritical("Ledger reconciliation failed: {@Report}", _last);
+                }
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Reconciliation run failed");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}

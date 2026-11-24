@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <ContainerRepository>vigil-ledger</ContainerRepository>
+    <ContainerUser>app</ContainerUser>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Vigil.ServiceDefaults/Vigil.ServiceDefaults.csproj" />
+    <ProjectReference Include="../Vigil.Messaging/Vigil.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Sql/*.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vigil.Ledger.Tests" />
+  </ItemGroup>
+</Project>

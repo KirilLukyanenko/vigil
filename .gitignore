@@ -1,0 +1,19 @@
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+*.user
+.env
+*.env
+appsettings.*.local.json
+.claude/settings.local.json
+# Terraform state and local lab files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+deploy/lab/.kubeconfig
+# Load test output
+loadtest/results/

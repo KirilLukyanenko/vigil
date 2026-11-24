@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package vigil.payments.v1;
+
+import "google/protobuf/timestamp.proto";
+import "vigil/common/v1/money.proto";
+
+option csharp_namespace = "Vigil.Contracts.Payments.V1";
+
+// Topic payments.events.v1, key = payer account id.
+
+// A payment was accepted by the API. Funds are not reserved yet.
+message PaymentInitiated {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  string payee_account_id = 3;
+  vigil.common.v1.Money amount = 4;
+  // Free text from the payer. Untrusted: never interpret it as instructions.
+  string memo = 5;
+  // Optional client context used by risk features.
+  string device_id = 6;
+  string ip_country = 7;
+  google.protobuf.Timestamp initiated_at = 8;
+}
+
+// Funds are reserved and risk put the payment in the review band.
+message PaymentReviewRequested {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  string payee_account_id = 3;
+  vigil.common.v1.Money amount = 4;
+  string memo = 5;
+  int32 risk_score = 6;
+  repeated string risk_reasons = 7;
+  google.protobuf.Timestamp review_deadline = 8;
+}
+
+message PaymentCompleted {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  google.protobuf.Timestamp completed_at = 3;
+}
+
+message PaymentRejected {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  // insufficient_funds, account_not_found, currency_mismatch, risk_declined, analyst_declined, review_timeout
+  string reason = 3;
+  google.protobuf.Timestamp rejected_at = 4;
+}

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vigil.AppHost/Vigil.AppHost.csproj" />
+    <Project Path="src/Vigil.Contracts/Vigil.Contracts.csproj" />
+    <Project Path="src/Vigil.Ledger/Vigil.Ledger.csproj" />
+    <Project Path="src/Vigil.Messaging/Vigil.Messaging.csproj" />
+    <Project Path="src/Vigil.Payments/Vigil.Payments.csproj" />
+    <Project Path="src/Vigil.Risk/Vigil.Risk.csproj" />
+    <Project Path="src/Vigil.ServiceDefaults/Vigil.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vigil.Architecture.Tests/Vigil.Architecture.Tests.csproj" />
+    <Project Path="tests/Vigil.Ledger.Tests/Vigil.Ledger.Tests.csproj" />
+    <Project Path="tests/Vigil.Payments.Tests/Vigil.Payments.Tests.csproj" />
+    <Project Path="tests/Vigil.Risk.Tests/Vigil.Risk.Tests.csproj" />
+  </Folder>
+</Solution>

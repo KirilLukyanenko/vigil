@@ -1,0 +1,96 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build (warnings are errors)
+        run: dotnet build Vigil.slnx -c Release
+      - name: Test (unit, property, architecture, Postgres via Testcontainers)
+        run: dotnet test Vigil.slnx -c Release --no-build
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: bufbuild/buf-action@v1
+        with:
+          input: contracts
+          lint: true
+          format: false
+          # Fails the pull request on a wire-incompatible change to any contract (ADR-007).
+          breaking: ${{ github.event_name == 'pull_request' }}
+          breaking_against: "${{ github.event.repository.clone_url }}#branch=main,subdir=contracts"
+          push: false
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-test, contracts, secrets]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing with cosign
+    strategy:
+      matrix:
+        service: [payments, ledger, risk]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Image name (registries need lowercase)
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr "[:upper:]" "[:lower:]")
+          echo "IMAGE=ghcr.io/$owner/vigil-${{ matrix.service }}" >> "$GITHUB_ENV"
+          echo "REPO=$owner/vigil-${{ matrix.service }}" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the image (SDK container build, no Dockerfile)
+        run: |
+          project="src/Vigil.$(echo '${{ matrix.service }}' | sed 's/./\U&/')/Vigil.$(echo '${{ matrix.service }}' | sed 's/./\U&/').csproj"
+          dotnet publish "$project" -c Release /t:PublishContainer \
+            -p:ContainerRegistry=ghcr.io \
+            -p:ContainerRepository=$REPO \
+            -p:ContainerImageTags='"${{ github.sha }};main"'
+      - uses: sigstore/cosign-installer@v3
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}:${{ github.sha }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.service }}.spdx.json
+      - name: Sign the image by digest
+        run: |
+          image="$IMAGE"
+          digest=$(docker buildx imagetools inspect "$image:${{ github.sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          cosign sign --yes "$image@$digest"
+          cosign attest --yes --type spdxjson --predicate sbom-${{ matrix.service }}.spdx.json "$image@$digest"

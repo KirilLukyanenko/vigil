@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package vigil.cases.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Vigil.Contracts.Cases.V1";
+
+// Topic cases.events.v1, key = payer account id.
+
+enum CaseDecision {
+  CASE_DECISION_UNSPECIFIED = 0;
+  CASE_DECISION_APPROVE = 1;
+  CASE_DECISION_DECLINE = 2;
+}
+
+// A human analyst (or a written policy) decided a review case. The AI agent never emits this.
+message CaseResolved {
+  string case_id = 1;
+  string payment_id = 2;
+  string payer_account_id = 3;
+  CaseDecision decision = 4;
+  // analyst:<id> or policy:<name>
+  string decided_by = 5;
+  string note = 6;
+  google.protobuf.Timestamp decided_at = 7;
+}

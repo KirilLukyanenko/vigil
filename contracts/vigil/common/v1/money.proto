@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package vigil.common.v1;
+
+option csharp_namespace = "Vigil.Contracts.Common.V1";
+
+// An amount in minor units (grosze, cents) of an ISO 4217 currency. Never a floating point number.
+message Money {
+  int64 amount_minor = 1;
+  string currency = 2;
+}

@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package vigil.ledger.v1;
+
+import "vigil/common/v1/money.proto";
+
+option csharp_namespace = "Vigil.Contracts.Ledger.V1";
+
+// Topic ledger.commands.v1, key = payer account id. Sent only by the payments saga.
+
+// Move the amount from the payer's account to holds. Fails if the payer cannot cover it.
+message ReserveFunds {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  string payee_account_id = 3;
+  vigil.common.v1.Money amount = 4;
+}
+
+// Move the reserved amount from holds to the payee. The amount comes from the reservation, not from this command.
+message CaptureFunds {
+  string payment_id = 1;
+  string payer_account_id = 2;
+  string payee_account_id = 3;
+}
+
+// Return the reserved amount from holds to the payer.
+message ReleaseFunds {
+  string payment_id = 1;
+  string payer_account_id = 2;
+}
