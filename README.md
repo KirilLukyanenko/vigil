@@ -4,7 +4,7 @@ A payment platform that checks every payment for fraud in real time, built the w
 it: a double-entry ledger that cannot lose or create money, an orchestrated saga over Kafka, exactly-once effects
 through outbox and inbox, and an AI investigator that only advises. A human or a written policy decides.
 
-.NET 10 ?? Kafka ?? Postgres ?? Redis ?? Kubernetes (k3s, Strimzi, CloudNativePG, KEDA) ?? OpenTelemetry ?? Claude
+.NET 10 · Kafka · Postgres · Redis · Kubernetes (k3s, Strimzi, CloudNativePG, KEDA) · OpenTelemetry · Claude
 
 ## Why it is built this way
 
