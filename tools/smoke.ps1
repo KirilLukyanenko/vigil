@@ -5,11 +5,12 @@
 
 .EXAMPLE
   ./tools/smoke.ps1
-  ./tools/smoke.ps1 -PaymentsUrl http://localhost:8081 -LedgerUrl http://localhost:8082
+  ./tools/smoke.ps1 -PaymentsUrl http://localhost:8081 -LedgerUrl http://localhost:8082 -CasesUrl http://localhost:8083
 #>
 param(
     [string] $PaymentsUrl = "http://localhost:5100",
     [string] $LedgerUrl = "http://localhost:5101",
+    [string] $CasesUrl = "http://localhost:5103",
     [int] $TimeoutSeconds = 30
 )
 
@@ -51,18 +52,39 @@ $cases = @(
 )
 
 $failed = 0
+$reviewPaymentId = $null
 foreach ($case in $cases) {
     try {
         $accepted = Send-Payment $case.Key $case.Body
         if ($accepted.Status -ne 202) { throw "HTTP $($accepted.Status)" }
         $p = Wait-Status $accepted.Body.paymentId @($case.Expect)
         if ($case.Reason -and $p.rejectionReason -ne $case.Reason) { throw "reason '$($p.rejectionReason)', expected '$($case.Reason)'" }
+        if ($case.Expect -eq "InReview") { $reviewPaymentId = $p.paymentId }
         Write-Host "PASS  $($case.Name)  ($($p.status), risk $($p.riskScore) $($p.riskReasons -join ','))"
     }
     catch {
         $failed++
         Write-Host "FAIL  $($case.Name): $_" -ForegroundColor Red
     }
+}
+
+# An analyst approves the case opened for the review payment; the saga must then capture it.
+try {
+    if (-not $reviewPaymentId) { throw "no review payment" }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $case = @(Invoke-RestMethod "$CasesUrl/cases?status=open") | ForEach-Object { $_ } | Where-Object { $_.paymentId -eq $reviewPaymentId }
+        if (-not $case) { Start-Sleep -Milliseconds 300 }
+    } while (-not $case -and (Get-Date) -lt $deadline)
+    if (-not $case) { throw "no open case for payment $reviewPaymentId" }
+    $body = @{ decision = "approve"; analyst = "smoke"; note = "known supplier" } | ConvertTo-Json -Compress
+    Invoke-RestMethod -Method Post "$CasesUrl/cases/$($case.id)/decision" -ContentType "application/json" -Body $body | Out-Null
+    $p = Wait-Status $reviewPaymentId @("Completed")
+    Write-Host "PASS  analyst approval completes the review payment"
+}
+catch {
+    $failed++
+    Write-Host "FAIL  analyst approval: $_" -ForegroundColor Red
 }
 
 # Replaying the first request must return the same payment and say so.

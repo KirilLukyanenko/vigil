@@ -14,6 +14,16 @@ enum CaseDecision {
   CASE_DECISION_DECLINE = 2;
 }
 
+// A payment entered review and a case was opened for it. The AI agent starts its investigation on this.
+message CaseOpened {
+  string case_id = 1;
+  string payment_id = 2;
+  string payer_account_id = 3;
+  int32 risk_score = 4;
+  repeated string risk_reasons = 5;
+  google.protobuf.Timestamp review_deadline = 6;
+}
+
 // A human analyst (or a written policy) decided a review case. The AI agent never emits this.
 message CaseResolved {
   string case_id = 1;

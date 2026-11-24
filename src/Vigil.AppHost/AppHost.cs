@@ -7,6 +7,7 @@ IResourceBuilder<KafkaServerResource> kafka = builder.AddKafka("kafka").WithKafk
 IResourceBuilder<PostgresServerResource> postgres = builder.AddPostgres("postgres");
 IResourceBuilder<PostgresDatabaseResource> paymentsDb = postgres.AddDatabase("paymentsdb");
 IResourceBuilder<PostgresDatabaseResource> ledgerDb = postgres.AddDatabase("ledgerdb");
+IResourceBuilder<PostgresDatabaseResource> casesDb = postgres.AddDatabase("casesdb");
 IResourceBuilder<RedisResource> redis = builder.AddRedis("redis");
 
 builder.AddDotnetProject("ledger", "../Vigil.Ledger/Vigil.Ledger.csproj")
@@ -23,6 +24,12 @@ builder.AddDotnetProject("risk", "../Vigil.Risk/Vigil.Risk.csproj")
 builder.AddDotnetProject("payments", "../Vigil.Payments/Vigil.Payments.csproj")
     .WithReference(kafka).WaitFor(kafka)
     .WithReference(paymentsDb).WaitFor(paymentsDb)
+    .WithEnvironment("Kafka__EnsureTopics", "true")
+    .WithExternalHttpEndpoints();
+
+builder.AddDotnetProject("cases", "../Vigil.Cases/Vigil.Cases.csproj")
+    .WithReference(kafka).WaitFor(kafka)
+    .WithReference(casesDb).WaitFor(casesDb)
     .WithEnvironment("Kafka__EnsureTopics", "true")
     .WithExternalHttpEndpoints();
 

@@ -1,5 +1,6 @@
 using System.Reflection;
 using NetArchTest.Rules;
+using Vigil.Cases;
 using Vigil.Ledger;
 using Vigil.Payments;
 using Vigil.Risk;
@@ -11,7 +12,7 @@ namespace Vigil.Architecture.Tests;
 public sealed class BoundaryTests
 {
     private static readonly Assembly[] Services =
-        [typeof(PaymentSaga).Assembly, typeof(LedgerStore).Assembly, typeof(RiskRules).Assembly];
+        [typeof(PaymentSaga).Assembly, typeof(LedgerStore).Assembly, typeof(RiskRules).Assembly, typeof(CaseHandler).Assembly];
 
     [Fact]
     public void Services_share_only_contracts_and_infrastructure()

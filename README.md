@@ -4,7 +4,7 @@ A payment platform that checks every payment for fraud in real time, built the w
 it: a double-entry ledger that cannot lose or create money, an orchestrated saga over Kafka, exactly-once effects
 through outbox and inbox, and an AI investigator that only advises. A human or a written policy decides.
 
-.NET 10 · Kafka · Postgres · Redis · Kubernetes (k3s, Strimzi, CloudNativePG, KEDA) · OpenTelemetry · Claude
+.NET 10 ?? Kafka ?? Postgres ?? Redis ?? Kubernetes (k3s, Strimzi, CloudNativePG, KEDA) ?? OpenTelemetry ?? Claude
 
 ## Why it is built this way
 
@@ -66,5 +66,5 @@ The Kubernetes lab (a spot VM with k3s that is started for a session and stopped
 |---|---|
 | 1. Core money flow: payments API and saga, ledger, rule-based risk, outbox/inbox, Aspire, tests, CI | done |
 | 2. Platform: Helm, Strimzi, CloudNativePG, KEDA, Grafana stack, lab VM, load and chaos tests | in progress |
-| 3. AI investigator: cases service, MCP tools, agent, analyst UI, labelled simulator, evals, shadow replay | planned |
+| 3. AI investigator: cases service and analyst API (done); MCP tools, agent, analyst UI, labelled simulator, evals, shadow replay | in progress |
 | 4. Dashboards, demo script, write-up | planned |

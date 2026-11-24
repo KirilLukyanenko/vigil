@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Vigil.AppHost/Vigil.AppHost.csproj" />
+    <Project Path="src/Vigil.Cases/Vigil.Cases.csproj" />
     <Project Path="src/Vigil.Contracts/Vigil.Contracts.csproj" />
     <Project Path="src/Vigil.Ledger/Vigil.Ledger.csproj" />
     <Project Path="src/Vigil.Messaging/Vigil.Messaging.csproj" />
