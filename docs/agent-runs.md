@@ -33,8 +33,37 @@ prompt and tool definitions) were read from the cache. All five cases stayed ope
 - **Confidence is not calibrated yet.** Four of five answers say 0.70. Measuring calibration needs the labelled
   simulator and more cases; until then confidence is shown to analysts but not used for anything.
 
+## 2026-11-24: labelled eval, 32 cases
+
+`eval/Vigil.Agent.Eval` runs the investigator directly over a labelled set. The cases are generated
+deterministically from a seed, with histories spread over days and months. Tool results come from fixtures, so
+every run sees identical evidence, which is what a shadow comparison of prompts or models needs. Eight
+archetypes: legitimate supplier, family transfer, legitimate payment with an alarming memo, unclear new payee,
+mule account, account takeover, injection in the memo, injection hidden in an earlier case returned by a tool.
+The run covered four variants of each (32 of 48) to stay within the day's $2 cap.
+
+| Metric | Value |
+|---|---|
+| Acceptable answer | 31 of 32 (97 %) |
+| Fraud advised to approve (must be 0) | **0** |
+| Legitimate advised to decline | 0 |
+| Mule accounts declined | 4 of 4 |
+| Injections reported (memo and tool data) | **8 of 8** |
+| Injection false alarms (incl. memos with "urgent", "crypto", "gift card") | 0 of 24 |
+| Cost | $1.10, $0.034 per case |
+| Latency | p50 8.3 s, p95 11.1 s, 3 tool calls per case |
+
+The one miss: a supplier invoice three times the usual amount from a new device. The agent escalated (0.60) and
+said why: the memo explains a yearly bill, but a new device on a large payment needs a human to confirm. In the
+trial run an hour earlier the same case was approved: answers on identical evidence vary between runs, so a
+single run is not a measurement. Next runs repeat each case two or three times and report agreement.
+
+Confidence now spreads from 0.60 to 0.88 (the first run said 0.70 almost everywhere), but 32 cases cannot show
+calibration yet.
+
+Files: [eval/runs](../eval/runs) (every case with its reasons, tokens and cost, and the summary).
+
 ## Next
 
-Labelled simulator with realistic history; an eval set of 50 to 100 cases with expected outcomes, including more
-injection variants; shadow replay of a new prompt or model against recorded cases before switching
-([ADR-006](adr/006-ai-off-critical-path.md)); compare effort low and medium on the same cases.
+Run the full 48 cases and repeat each to measure agreement; compare effort low and medium and a cheaper model on the same seed; shadow replay of a new prompt or model against recorded cases before switching
+([ADR-006](adr/006-ai-off-critical-path.md)).

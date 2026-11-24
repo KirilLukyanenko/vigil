@@ -3,11 +3,17 @@ using Anthropic.Models.Messages;
 
 namespace Vigil.Agent;
 
+/// <summary>Runs one of the agent's tools. Production reads the APIs; evals use recorded fixtures.</summary>
+public interface IInvestigationTools
+{
+    Task<string> RunAsync(string name, IReadOnlyDictionary<string, JsonElement> input, CancellationToken ct);
+}
+
 /// <summary>
 /// The agent's tools. All read-only HTTP GETs against the payments and cases APIs: there is no tool that changes
 /// state, so a fooled model can at worst give bad advice to a human (ADR-006).
 /// </summary>
-public sealed class InvestigationTools(IHttpClientFactory http)
+public sealed class InvestigationTools(IHttpClientFactory http) : IInvestigationTools
 {
     public const string PaymentsClient = "payments";
     public const string CasesClient = "cases";

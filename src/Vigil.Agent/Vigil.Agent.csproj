@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Vigil.Agent.Tests" />
+    <InternalsVisibleTo Include="Vigil.Agent.Eval" />
   </ItemGroup>
 </Project>

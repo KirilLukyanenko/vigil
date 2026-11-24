@@ -12,7 +12,7 @@ public sealed record Investigation(
 /// One investigation: a tool-use loop on the Messages API. We host the loop ourselves because the agent runs
 /// inside the cluster next to the data, with read-only tools and no sandbox to manage (ADR-006).
 /// </summary>
-public sealed class Investigator(AnthropicClient client, InvestigationTools tools, AgentOptions options, ILogger<Investigator> logger)
+public sealed class Investigator(AnthropicClient client, IInvestigationTools tools, AgentOptions options, ILogger<Investigator> logger)
 {
     public static readonly ActivitySource Activity = new("Vigil.Agent");
 

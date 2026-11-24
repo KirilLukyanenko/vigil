@@ -10,6 +10,9 @@
     <Project Path="src/Vigil.Risk/Vigil.Risk.csproj" />
     <Project Path="src/Vigil.ServiceDefaults/Vigil.ServiceDefaults.csproj" />
   </Folder>
+  <Folder Name="/eval/">
+    <Project Path="eval/Vigil.Agent.Eval/Vigil.Agent.Eval.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Vigil.Agent.Tests/Vigil.Agent.Tests.csproj" />
     <Project Path="tests/Vigil.Architecture.Tests/Vigil.Architecture.Tests.csproj" />

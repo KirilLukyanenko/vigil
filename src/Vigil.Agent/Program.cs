@@ -21,7 +21,7 @@ bool enabled = !string.IsNullOrWhiteSpace(apiKey);
 if (enabled)
 {
     builder.Services.AddSingleton(new AnthropicClient { ApiKey = apiKey });
-    builder.Services.AddSingleton<InvestigationTools>();
+    builder.Services.AddSingleton<IInvestigationTools, InvestigationTools>();
     builder.Services.AddScoped<Investigator>();
     builder.Services.AddKafkaConsumer<AgentHandler>(AgentHandler.ConsumerGroup, Topics.CasesEvents);
 }

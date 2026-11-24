@@ -18,3 +18,5 @@ it instead of picking one. A change to a decision updates its ADR in the same co
 - `dotnet build Vigil.slnx` (warnings are errors) and `dotnet test Vigil.slnx` must pass before a commit.
 - No secrets, hostnames or personal paths in code or docs. The pre-commit hook runs gitleaks:
   `git config core.hooksPath .githooks` once per clone.
+- Agent evals (`eval/Vigil.Agent.Eval`) call the real model and cost money: run them only with the owner's yes,
+  within the daily cap, and commit the files they write to `eval/runs/`.
