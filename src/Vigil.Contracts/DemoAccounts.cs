@@ -14,7 +14,9 @@ public static class DemoAccounts
     /// <summary>Opening balance of every demo customer: 1,000,000.00 PLN.</summary>
     public const long OpeningBalanceMinor = 100_000_000;
 
-    public static IReadOnlyList<Guid> Customers { get; } = Make("customer", 200);
+    // Enough payers that a load test does not trip the velocity rule for everyone: at 300 payments/s over seven
+    // minutes, 5 000 payers average about 25 payments each instead of 550 (the first lab run used 200).
+    public static IReadOnlyList<Guid> Customers { get; } = Make("customer", 5000);
     public static IReadOnlyList<Guid> Merchants { get; } = Make("merchant", 20);
 
     private static Guid[] Make(string kind, int count) =>

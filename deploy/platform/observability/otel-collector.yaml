@@ -1,0 +1,79 @@
+# OpenTelemetry Collector: the one OTLP endpoint the services know (OTEL_EXPORTER_OTLP_ENDPOINT).
+# Adds Kubernetes metadata, then traces -> Tempo, metrics -> Prometheus (OTLP receiver), logs -> Loki (OTLP).
+# Services never talk to the backends directly, so a backend can change without redeploying them.
+#
+# Version: opentelemetry-collector chart 0.183.1 = collector 0.165.0, latest on 2026-11-24
+# (https://github.com/open-telemetry/opentelemetry-helm-charts/releases). The "k8s" distribution carries exactly
+# the components used here; component names follow the 0.16x snake_case naming (otlp_grpc, k8s_attributes).
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: otel-collector
+  namespace: kube-system
+spec:
+  repo: https://open-telemetry.github.io/opentelemetry-helm-charts
+  chart: opentelemetry-collector
+  version: 0.183.1
+  targetNamespace: observability
+  valuesContent: |-
+    fullnameOverride: otel-collector
+    mode: deployment
+    replicaCount: 1
+    image:
+      repository: otel/opentelemetry-collector-k8s
+    command:
+      name: otelcol-k8s
+    # Adds k8s_attributes to every pipeline (pod, namespace, deployment) with the RBAC it needs.
+    presets:
+      kubernetesAttributes:
+        enabled: true
+    ports:
+      jaeger-compact: { enabled: false }
+      jaeger-thrift: { enabled: false }
+      jaeger-grpc: { enabled: false }
+      zipkin: { enabled: false }
+      metrics: { enabled: true }
+    # The collector's own metrics (accepted/refused/dropped per pipeline) on 8888.
+    podMonitor:
+      enabled: true
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 512Mi }
+    config:
+      receivers:
+        jaeger: null
+        zipkin: null
+        prometheus: null
+      processors:
+        batch:
+          send_batch_size: 2048
+          timeout: 2s
+      connectors:
+        # RED metrics per service pair from spans, for Grafana's service map (Tempo data source -> Prometheus).
+        service_graph:
+          dimensions: [messaging.destination.name]
+      exporters:
+        debug: null
+        otlp_grpc/tempo:
+          endpoint: tempo.observability.svc.cluster.local:4317
+          tls: { insecure: true }
+        otlp_http/prometheus:
+          endpoint: http://kps-prometheus.observability.svc.cluster.local:9090/api/v1/otlp
+          tls: { insecure: true }
+        otlp_http/loki:
+          endpoint: http://loki.observability.svc.cluster.local:3100/otlp
+          tls: { insecure: true }
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter, batch]
+            exporters: [otlp_grpc/tempo, service_graph]
+          metrics:
+            receivers: [otlp, service_graph]
+            processors: [memory_limiter, batch]
+            exporters: [otlp_http/prometheus]
+          logs:
+            receivers: [otlp]
+            processors: [memory_limiter, batch]
+            exporters: [otlp_http/loki]

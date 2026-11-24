@@ -1,0 +1,159 @@
+# Defaults for every Vigil service. Per-service settings live in deploy/charts/values/<service>.yaml.
+# Endpoints below match the lab platform in deploy/platform; another environment overrides them in its own values.
+
+# Service name: payments | ledger | risk | cases | agent | simulator. Names the workload, Service and
+# ServiceAccount, selects the image and sets OTEL_SERVICE_NAME. Required.
+name: ""
+
+image:
+  registry: ghcr.io
+  # Default: kirillukyanenko/vigil-<name>.
+  repository: ""
+  # Set exactly what runs: a digest (preferred, docs/architecture.md section 7) or a tag. No silent default.
+  digest: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# GHCR packages of a private repository need a pull secret (deploy-apps.ps1 creates ghcr-pull).
+imagePullSecrets: []
+
+# Ignored when autoscaling (KEDA or HPA) is on.
+replicaCount: 1
+
+# No CPU limit on purpose: CFS throttling shows up as tail latency, and requests already drive scheduling and
+# autoscaling. The memory limit stays: .NET sizes its GC heap from it.
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 384Mi
+
+# Extra plain environment variables (name: value). Secrets go through secretEnv, never here.
+env: {}
+
+# Environment variables read from Kubernetes Secrets, e.g.
+#   - { name: Anthropic__ApiKey, secretName: vigil-anthropic, key: api-key, optional: true }
+# optional: true lets the pod start without the Secret (the variable is then simply unset).
+secretEnv: []
+
+kafka:
+  # Every service except the simulator produces (outbox) or consumes.
+  enabled: true
+  bootstrapServers: vigil-kafka-bootstrap.kafka.svc.cluster.local:9092
+  # What this service consumes (docs/architecture.md section 5): one entry per consumer group, groups exactly as
+  # in the code (e.g. RiskHandler.ConsumerGroup). Drives the KEDA lag triggers, one per (group, topic).
+  #   - { group: risk, topics: [payments.events.v1] }
+  consumers: []
+
+# ConnectionStrings__<database> is assembled from a basic-auth Secret (username, password), so the password is
+# never in values or in the rendered manifest.
+postgres:
+  enabled: false
+  host: vigil-pg-rw.data.svc.cluster.local
+  port: 5432
+  # paymentsdb | ledgerdb | casesdb (ADR-008); also the connection string name the code reads.
+  database: ""
+  credentialsSecret: ""
+  # CloudNativePG serves TLS; Npgsql "Require" encrypts without pinning the CA (verify-full needs the CA mounted).
+  sslMode: Require
+  # Bounded per pod: replicas x pool must stay under Postgres max_connections (400 in the lab cluster, deploy/platform/postgres).
+  maxPoolSize: 20
+
+redis:
+  enabled: false
+  host: redis.data.svc.cluster.local
+  port: 6379
+  passwordSecret: vigil-redis
+
+otel:
+  endpoint: http://otel-collector.observability.svc.cluster.local:4317
+  protocol: grpc
+  resourceAttributes: service.namespace=vigil,deployment.environment.name=lab
+
+# Other Vigil services this one calls over HTTP. Each entry gets an Aspire service-discovery variable
+# (services__<name>__http__0) and an egress rule; the callee must list this service in ingress.fromServices.
+dependsOn: []
+
+service:
+  port: 8080
+
+probes:
+  # Migrations run at startup under an advisory lock (docs/architecture.md section 10): allow up to 2 minutes.
+  startup:
+    periodSeconds: 2
+    failureThreshold: 60
+  liveness:
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    failureThreshold: 3
+
+# CPU-based HPA. Not rendered when keda.enabled.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+# KEDA ScaledObject scaling on consumer-group lag of kafka.consumers (one trigger per group and topic; the HPA
+# takes the max).
+keda:
+  enabled: false
+  minReplicas: 1
+  # More consumers than partitions (12) would sit idle.
+  maxReplicas: 6
+  # Target lag per replica: 100 messages behind per pod adds a pod.
+  lagThreshold: 100
+  pollingInterval: 15
+  cooldownPeriod: 120
+  # Also scale on CPU when > 0 (for services that serve HTTP as well as consume, like payments).
+  cpuUtilization: 0
+
+pdb:
+  enabled: true
+  # maxUnavailable rather than minAvailable: with one replica, minAvailable 1 would block every node drain.
+  maxUnavailable: 1
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # Public API (payments): any source may reach port 8080. Everything else: only the services listed below.
+    fromAnywhere: false
+    fromServices: []
+  egress:
+    # Only the agent talks to the model API. Kubernetes NetworkPolicy cannot match DNS names, so this is
+    # "any public address on 443"; pinning api.anthropic.com needs an FQDN-aware CNI (Cilium, Calico Enterprise).
+    internetHttps: false
+  # Where the platform lives (deploy/platform).
+  peers:
+    dns: { namespace: kube-system, podLabels: { k8s-app: kube-dns } }
+    kafka: { namespace: kafka, podLabels: { strimzi.io/cluster: vigil, strimzi.io/broker-role: "true" }, port: 9092 }
+    postgres: { namespace: data, podLabels: { cnpg.io/cluster: vigil-pg }, port: 5432 }
+    redis: { namespace: data, podLabels: { app.kubernetes.io/name: redis }, port: 6379 }
+    otel: { namespace: observability, podLabels: { app.kubernetes.io/name: opentelemetry-collector }, ports: [4317, 4318] }
+
+# .NET images run as the non-root "app" user (UID 1654).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
+  fsGroup: 1654
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+terminationGracePeriodSeconds: 30
+# Keeps serving while the endpoint is removed from Services, so in-flight requests are not cut at SIGTERM.
+preStopSleepSeconds: 5
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

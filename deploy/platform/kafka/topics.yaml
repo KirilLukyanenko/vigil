@@ -1,0 +1,256 @@
+# Every topic of docs/architecture.md section 5 and one dead-letter topic per (topic, consumer group) that
+# actually consumes it: <topic>.<group>.dlq (src/Vigil.Contracts/Topics.cs). The Topic Operator owns them;
+# services run with Kafka__EnsureTopics=false.
+#
+# 12 partitions, never resized (ADR-004: a resize remaps keys; a change is a new topic version). DLQs get 12 too,
+# matching what the services create locally, so a DLQ partition maps to its source partition on replay.
+#
+# Retention is sized for the lab disk, not for an SLA: at the 300 req/s SLO load the main topics write several
+# GB per hour. Production would keep days (and tier to object storage); here 24 h or 64 MiB per partition,
+# whichever comes first. Dead letters are kept longer (7 days) because someone has to look at them.
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: payments.events.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: ledger.commands.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: ledger.events.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: risk.events.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: cases.events.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: agent.events.v1
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 86400000
+    retention.bytes: 67108864
+    segment.bytes: 16777216
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: payments.events.v1.risk.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: payments.events.v1.cases.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: ledger.commands.v1.ledger.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: ledger.events.v1.payments.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: risk.events.v1.payments.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: cases.events.v1.payments.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: cases.events.v1.agent.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: agent.events.v1.cases-agent.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: vigil
+    vigil.io/dead-letter: "true"
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: 2
+    cleanup.policy: delete
+    retention.ms: 604800000
+    retention.bytes: 16777216
+    segment.bytes: 4194304

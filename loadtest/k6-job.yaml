@@ -1,0 +1,57 @@
+# Runs loadtest/payments.js inside the lab cluster, next to the payments Service, so the numbers measure Vigil
+# and not the laptop's SSH tunnel. The script comes from ConfigMap k6-payments (see loadtest/README.md).
+# k6 metrics go to the OpenTelemetry Collector, so Grafana shows the load next to the system's own metrics.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-payments
+  namespace: vigil
+  labels:
+    app.kubernetes.io/name: k6
+    app.kubernetes.io/part-of: vigil-loadtest
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6
+        app.kubernetes.io/part-of: vigil-loadtest
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        runAsGroup: 12345
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0
+          args: [run, --out, opentelemetry, /scripts/payments.js]
+          env:
+            - { name: BASE_URL, value: "http://payments.vigil.svc.cluster.local:8080" }
+            - { name: TARGET_RPS, value: "300" }
+            - { name: RAMP, value: "2m" }
+            - { name: HOLD, value: "5m" }
+            - { name: REPLAY_RATIO, value: "0.05" }
+            - { name: DECISION_SAMPLE, value: "0.01" }
+            - { name: K6_OTEL_GRPC_EXPORTER_ENDPOINT, value: "otel-collector.observability.svc.cluster.local:4317" }
+            - { name: K6_OTEL_GRPC_EXPORTER_INSECURE, value: "true" }
+            - { name: K6_OTEL_SERVICE_NAME, value: "k6-payments" }
+          resources:
+            requests: { cpu: 500m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: scripts
+          configMap: { name: k6-payments }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }

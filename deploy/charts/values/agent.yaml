@@ -1,0 +1,31 @@
+# agent: investigates review cases with Claude and proposes a decision; never moves money (ADR-006, milestone 3).
+name: agent
+
+image:
+  digest: ""
+  tag: ""
+
+kafka:
+  consumers:
+    - { group: agent, topics: [cases.events.v1] }   # AgentHandler.ConsumerGroup
+
+# Read-only HTTP GETs for evidence (payments and cases); also gets services__<name>__http__0 for discovery.
+dependsOn: [payments, cases]
+
+secretEnv:
+  # Created by deploy-apps.ps1 from GCP Secret Manager (vigil-anthropic-api-key) or $env:ANTHROPIC_API_KEY.
+  # Optional: without it the agent starts with the investigator off and cases go to analysts only, which is the
+  # designed degradation (ADR-006). Agent__Model and the other settings keep their code defaults.
+  - { name: Anthropic__ApiKey, secretName: vigil-anthropic, key: api-key, optional: true }
+
+# Every extra replica multiplies model spend; the daily budget guard lives in the code (ADR-006).
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 2
+  lagThreshold: 5
+
+networkPolicy:
+  egress:
+    # The model API. The only service with internet egress (docs/architecture.md section 7).
+    internetHttps: true

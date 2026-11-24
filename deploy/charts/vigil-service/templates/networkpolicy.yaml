@@ -1,0 +1,90 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $peers := .Values.networkPolicy.peers -}}
+# Default deny in both directions for this service, then exactly the flows of docs/architecture.md:
+# its own database, Kafka, Redis (risk), the OTel collector, DNS, and listed Vigil services. Kubelet probes
+# are allowed by k3s's policy controller (kube-router admits traffic from the local node).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "vigil.name" . }}
+  labels:
+    {{- include "vigil.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vigil.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if not (or .Values.networkPolicy.ingress.fromAnywhere .Values.networkPolicy.ingress.fromServices) }}
+  ingress: []
+  {{- else }}
+  ingress:
+    {{- if .Values.networkPolicy.ingress.fromAnywhere }}
+    - ports:
+        - { port: http, protocol: TCP }
+    {{- else if .Values.networkPolicy.ingress.fromServices }}
+    - from:
+        {{- range .Values.networkPolicy.ingress.fromServices }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/part-of: vigil
+        {{- end }}
+      ports:
+        - { port: http, protocol: TCP }
+    {{- end }}
+  {{- end }}
+  egress:
+    - to:
+        {{- include "vigil.peer" $peers.dns | nindent 8 }}
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        {{- include "vigil.peer" $peers.otel | nindent 8 }}
+      ports:
+        {{- range $peers.otel.ports }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+    {{- if .Values.kafka.enabled }}
+    - to:
+        {{- include "vigil.peer" $peers.kafka | nindent 8 }}
+      ports:
+        - { port: {{ $peers.kafka.port }}, protocol: TCP }
+    {{- end }}
+    {{- if .Values.postgres.enabled }}
+    - to:
+        {{- include "vigil.peer" $peers.postgres | nindent 8 }}
+      ports:
+        - { port: {{ $peers.postgres.port }}, protocol: TCP }
+    {{- end }}
+    {{- if .Values.redis.enabled }}
+    - to:
+        {{- include "vigil.peer" $peers.redis | nindent 8 }}
+      ports:
+        - { port: {{ $peers.redis.port }}, protocol: TCP }
+    {{- end }}
+    {{- if .Values.dependsOn }}
+    - to:
+        {{- range .Values.dependsOn }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/part-of: vigil
+        {{- end }}
+      ports:
+        - { port: 8080, protocol: TCP }
+    {{- end }}
+    {{- if .Values.networkPolicy.egress.internetHttps }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              # Not the VPC, other private ranges or the GCE metadata server.
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - { port: 443, protocol: TCP }
+    {{- end }}
+{{- end }}

@@ -1,0 +1,35 @@
+# payments: public API, idempotency, payment saga (docs/architecture.md section 3).
+name: payments
+
+# Set by deploy-apps.ps1 (--set image.digest=...) or, under Argo CD, committed here by CI.
+image:
+  digest: ""
+  tag: ""
+
+kafka:
+  # Saga inputs (PaymentEventHandler.ConsumerGroup).
+  consumers:
+    - { group: payments, topics: [ledger.events.v1, risk.events.v1, cases.events.v1] }
+
+postgres:
+  enabled: true
+  database: paymentsdb
+  credentialsSecret: vigil-db-payments
+
+resources:
+  requests: { cpu: 250m, memory: 256Mi }
+  limits: { memory: 512Mi }
+
+# Two replicas minimum: it is the public entry point. Scales on saga backlog and on API CPU.
+keda:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  lagThreshold: 100
+  cpuUtilization: 70
+
+networkPolicy:
+  ingress:
+    # Public API (JWT-authenticated in the app). Reached in-cluster by the agent (read-only GETs), the
+    # simulator and the k6 job; from outside only through port-forward or expose.ps1.
+    fromAnywhere: true

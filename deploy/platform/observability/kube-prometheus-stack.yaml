@@ -1,0 +1,153 @@
+# Prometheus (with its OTLP receiver), the Prometheus Operator CRDs (PodMonitor, PrometheusRule), node and
+# kube-state metrics, and Grafana with Prometheus, Tempo and Loki data sources linked to each other.
+#
+# Version: kube-prometheus-stack 93.9.0 (Prometheus Operator 0.95.2), latest on 2026-11-24
+# (https://github.com/prometheus-community/helm-charts/releases). Its Grafana subchart is grafana-community 14.5.0
+# (Grafana 13.3.1): Grafana's charts moved to github.com/grafana-community/helm-charts in January 2026.
+#
+# Lab sizing: 3 days / 4 GB of metrics, no Alertmanager (alerts are visible in Grafana and Prometheus).
+# k3s runs etcd, scheduler, controller-manager and kube-proxy inside one binary without separate metrics
+# endpoints, so their scrape jobs and rules are off instead of firing TargetDown forever.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 93.9.0
+  targetNamespace: observability
+  timeout: 15m
+  valuesContent: |-
+    fullnameOverride: kps
+
+    defaultRules:
+      rules:
+        alertmanager: false
+        etcd: false
+        kubeControllerManager: false
+        kubeProxy: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        windows: false
+
+    alertmanager:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+
+    prometheusOperator:
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+
+    prometheus:
+      prometheusSpec:
+        # Services push metrics as OTLP through the collector to /api/v1/otlp (docs/architecture.md section 6).
+        enableOTLPReceiver: true
+        otlp:
+          # Keep these as labels instead of only in target_info, so dashboards can filter on them.
+          promoteResourceAttributes:
+            - deployment.environment.name
+            - k8s.namespace.name
+            - k8s.pod.name
+            - k8s.deployment.name
+        # Exemplars link a latency bucket to the trace that produced it (Grafana: Prometheus -> Tempo).
+        enableFeatures: [exemplar-storage]
+        tsdb:
+          # Pushed OTLP samples can arrive slightly out of order after collector retries.
+          outOfOrderTimeWindow: 10m
+        scrapeInterval: 30s
+        retention: 3d
+        retentionSize: 4GB
+        # Pick up every PodMonitor, ServiceMonitor and PrometheusRule in the cluster, not only this release's.
+        podMonitorSelectorNilUsesHelmValues: false
+        serviceMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        resources:
+          requests: { cpu: 200m, memory: 1Gi }
+          limits: { memory: 2Gi }
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests: { storage: 8Gi }
+
+    kube-state-metrics:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }
+
+    prometheus-node-exporter:
+      resources:
+        requests: { cpu: 20m, memory: 32Mi }
+        limits: { memory: 64Mi }
+
+    grafana:
+      fullnameOverride: grafana
+      # Admin credentials from Secret grafana-admin (install-platform.ps1 generates it).
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      defaultDashboardsTimezone: utc
+      grafana.ini:
+        analytics:
+          reporting_enabled: false
+          check_for_updates: false
+        users:
+          allow_sign_up: false
+      resources:
+        requests: { cpu: 50m, memory: 192Mi }
+        limits: { memory: 384Mi }
+      sidecar:
+        datasources:
+          uid: prometheus
+          exemplarTraceIdDestinations:
+            datasourceUid: tempo
+            traceIdLabelName: trace_id
+          # No Alertmanager in the lab, so no Alertmanager data source either.
+          alertmanager:
+            enabled: false
+      additionalDataSources:
+        - name: Tempo
+          uid: tempo
+          type: tempo
+          access: proxy
+          url: http://tempo.observability.svc.cluster.local:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki
+              spanStartTimeShift: -5m
+              spanEndTimeShift: 5m
+              filterByTraceID: true
+            tracesToMetrics:
+              datasourceUid: prometheus
+            # Built from the collector's service_graph connector metrics.
+            serviceMap:
+              datasourceUid: prometheus
+            nodeGraph:
+              enabled: true
+            lokiSearch:
+              datasourceUid: loki
+        - name: Loki
+          uid: loki
+          type: loki
+          access: proxy
+          url: http://loki.observability.svc.cluster.local:3100
+          jsonData:
+            # Logs arrive over OTLP with trace_id as structured metadata: link each line to its trace.
+            derivedFields:
+              - name: TraceID
+                matcherType: label
+                matcherRegex: trace_id
+                datasourceUid: tempo
+                url: "$${__value.raw}"

@@ -1,0 +1,144 @@
+{{- $name := include "vigil.name" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "vigil.labels" . | nindent 4 }}
+spec:
+  {{- if not (or .Values.keda.enabled .Values.autoscaling.enabled) }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "vigil.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Surge first: never fewer ready pods than desired during a rollout.
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "vigil.labels" . | nindent 8 }}
+        {{- with (include "vigil.clientLabels" . | trim) }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "vigil.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # Secret-backed values first: later entries reference them with $(NAME).
+            {{- if .Values.postgres.enabled }}
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef: { name: {{ required "postgres.credentialsSecret is required" .Values.postgres.credentialsSecret }}, key: username }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.postgres.credentialsSecret }}, key: password }
+            - name: ConnectionStrings__{{ required "postgres.database is required" .Values.postgres.database }}
+              value: {{ printf "Host=%s;Port=%v;Database=%s;Username=$(DB_USERNAME);Password=$(DB_PASSWORD);SSL Mode=%s;Maximum Pool Size=%v" .Values.postgres.host .Values.postgres.port .Values.postgres.database .Values.postgres.sslMode .Values.postgres.maxPoolSize | quote }}
+            {{- end }}
+            {{- if .Values.redis.enabled }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.redis.passwordSecret }}, key: password }
+            - name: ConnectionStrings__redis
+              value: {{ printf "%s:%v,password=$(REDIS_PASSWORD),abortConnect=false" .Values.redis.host .Values.redis.port | quote }}
+            {{- end }}
+            {{- range .Values.secretEnv }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef: { name: {{ .secretName }}, key: {{ .key }}{{ if .optional }}, optional: true{{ end }} }
+            {{- end }}
+            {{- if .Values.kafka.enabled }}
+            - name: ConnectionStrings__kafka
+              value: {{ .Values.kafka.bootstrapServers | quote }}
+            # Topics and DLQs are KafkaTopic resources owned by Strimzi; services must not create them here.
+            - name: Kafka__EnsureTopics
+              value: "false"
+            {{- end }}
+            - name: ASPNETCORE_HTTP_PORTS
+              value: "8080"
+            - name: OTEL_SERVICE_NAME
+              value: {{ $name }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: {{ .Values.otel.protocol | quote }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: {{ printf "%s,service.version=%s" .Values.otel.resourceAttributes (include "vigil.version" .) | quote }}
+            {{- range .Values.dependsOn }}
+            - name: services__{{ . }}__http__0
+              value: {{ printf "http://%s.%s.svc.cluster.local:8080" . $.Release.Namespace | quote }}
+            {{- end }}
+            {{- range $k, $v := .Values.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+            timeoutSeconds: 2
+          {{- if .Values.preStopSleepSeconds }}
+          lifecycle:
+            preStop:
+              # Built-in sleep action: chiseled .NET images have no shell or sleep binary.
+              sleep: { seconds: {{ .Values.preStopSleepSeconds }} }
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            # Read-only root filesystem: .NET still needs a writable temp dir (diagnostics IPC, temp files).
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

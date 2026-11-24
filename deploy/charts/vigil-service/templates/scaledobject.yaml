@@ -1,0 +1,56 @@
+{{- if .Values.keda.enabled }}
+{{- if and (not .Values.kafka.consumers) (not .Values.keda.cpuUtilization) }}
+{{- fail "keda.enabled needs kafka.consumers (lag triggers) or keda.cpuUtilization" }}
+{{- end }}
+{{- if gt (int .Values.keda.maxReplicas) 12 }}
+{{- fail "keda.maxReplicas above 12 is pointless: topics have 12 partitions (ADR-004), extra consumers sit idle" }}
+{{- end }}
+# KEDA owns the HPA for this Deployment: consumer-group lag per group and topic (and optionally CPU); the largest wins.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "vigil.name" . }}
+  labels:
+    {{- include "vigil.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "vigil.name" . }}
+  minReplicaCount: {{ .Values.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.maxReplicas }}
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        # Scale up fast on a backlog, down slowly: each scale event rebalances the consumer group.
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - { type: Pods, value: 2, periodSeconds: 30 }
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - { type: Pods, value: 1, periodSeconds: 60 }
+  # Kafka triggers: never more consumers than partitions; only replica counts that split 12 partitions evenly
+  # (1, 2, 3, 4, 6, 12); a group without committed offsets (fresh deploy) counts lag from the end of the topic.
+  triggers:
+    {{- range $consumer := .Values.kafka.consumers }}
+    {{- range $topic := required "each kafka.consumers entry needs topics" $consumer.topics }}
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ $.Values.kafka.bootstrapServers | quote }}
+        consumerGroup: {{ required "each kafka.consumers entry needs a group" $consumer.group | quote }}
+        topic: {{ $topic | quote }}
+        lagThreshold: {{ $.Values.keda.lagThreshold | quote }}
+        allowIdleConsumers: "false"
+        ensureEvenDistributionOfPartitions: "true"
+        offsetResetPolicy: latest
+    {{- end }}
+    {{- end }}
+    {{- if .Values.keda.cpuUtilization }}
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: {{ .Values.keda.cpuUtilization | quote }}
+    {{- end }}
+{{- end }}

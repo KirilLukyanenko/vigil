@@ -1,0 +1,50 @@
+# One Argo CD Application per Vigil service, all from the same chart with the service's values file.
+# Image versions are read from the values files: CI commits the released digest there (image.digest), which
+# makes the Git history the deploy log. deploy-apps.ps1 is the imperative alternative; use one or the other.
+#
+# The simulator joins the list when its image exists (milestone 3).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: vigil
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - service: ledger
+          - service: risk
+          - service: payments
+          - service: cases
+          - service: agent
+  template:
+    metadata:
+      name: "vigil-{{ .service }}"
+      labels:
+        app.kubernetes.io/part-of: vigil
+    spec:
+      project: default
+      source:
+        repoURL: git@github.com:KirilLukyanenko/vigil.git
+        targetRevision: main
+        path: deploy/charts/vigil-service
+        helm:
+          releaseName: "{{ .service }}"
+          valueFiles:
+            - "../values/{{ .service }}.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: vigil
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          # The namespace and its Pod Security labels come from deploy/platform/namespaces.yaml.
+          - CreateNamespace=false
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff: { duration: 10s, factor: 2, maxDuration: 3m }

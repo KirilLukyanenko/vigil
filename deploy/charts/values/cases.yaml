@@ -1,0 +1,29 @@
+# cases: review queue, analyst decisions, audit trail, read-only tools for the agent (milestone 3).
+name: cases
+
+image:
+  digest: ""
+  tag: ""
+
+kafka:
+  # Two consumers in one process, each with its own group (and DLQ): review requests from payments
+  # (CaseHandler) and recommendations from the agent (RecommendationHandler).
+  consumers:
+    - { group: cases, topics: [payments.events.v1] }
+    - { group: cases-agent, topics: [agent.events.v1] }
+
+postgres:
+  enabled: true
+  database: casesdb
+  credentialsSecret: vigil-db-cases
+
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  lagThreshold: 50
+
+networkPolicy:
+  ingress:
+    # The agent reads cases over HTTP.
+    fromServices: [agent]

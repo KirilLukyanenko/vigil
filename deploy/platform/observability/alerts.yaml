@@ -1,0 +1,55 @@
+# Vigil alerts. In the lab there is no Alertmanager: alerts show in Grafana (Alerting > Alert rules, data source
+# Prometheus) and in Prometheus. Production routes them to on-call.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vigil
+  namespace: observability
+spec:
+  groups:
+    - name: vigil.money
+      rules:
+        # ADR-002: the reconciliation job exports this gauge; it must always be 0.
+        - alert: LedgerUnbalancedEntries
+          expr: max(vigil_ledger_unbalanced_entries) > 0
+          for: 0m
+          labels: { severity: critical }
+          annotations:
+            summary: "Ledger has {{ $value }} unbalanced journal entries"
+            description: "Money was created or destroyed. Stop and investigate before anything else (ADR-002)."
+    - name: vigil.messaging
+      rules:
+        # Alert on new dead letters, not on DLQ depth: depth stays above zero until retention removes the
+        # messages, which would keep the alert firing after the incident is handled.
+        - alert: DeadLettersWritten
+          expr: sum by (topic) (increase(kafka_topic_partition_current_offset{topic=~".+[.]dlq"}[10m])) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $value }} messages dead-lettered to {{ $labels.topic }} in the last 10 minutes"
+            description: "A handler failed after its in-place retries. Inspect the dlq_error headers."
+        - alert: ConsumerLagHigh
+          expr: sum by (consumergroup, topic) (kafka_consumergroup_lag{topic!~".+[.]dlq"}) > 5000
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Consumer group {{ $labels.consumergroup }} is {{ $value }} messages behind on {{ $labels.topic }}"
+        - alert: KafkaUnderReplicatedPartitions
+          expr: sum(kafka_topic_partition_under_replicated_partition) > 0
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $value }} Kafka partitions are under-replicated"
+    - name: vigil.slo
+      rules:
+        # docs/architecture.md section 6: POST /payments p99 < 150 ms. Metric from ASP.NET Core OpenTelemetry
+        # instrumentation (http.server.request.duration) as Prometheus receives it over OTLP.
+        - record: vigil:payments_post_latency_seconds:p99_5m
+          expr: |
+            histogram_quantile(0.99, sum by (le) (rate(
+              http_server_request_duration_seconds_bucket{job="vigil/payments", http_route="/payments", http_request_method="POST"}[5m])))
+        - alert: PaymentsLatencySLOBreached
+          expr: vigil:payments_post_latency_seconds:p99_5m > 0.150
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "POST /payments p99 is {{ $value | humanizeDuration }} (SLO 150 ms)"

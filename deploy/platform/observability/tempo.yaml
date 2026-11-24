@@ -1,0 +1,26 @@
+# Tempo, single binary, traces on a local volume (OTLP gRPC 4317 from the collector, query API 3200).
+# Version: grafana-community tempo chart 3.2.1 = Tempo 3.1.1, latest on 2026-11-24
+# (https://github.com/grafana-community/helm-charts; the grafana/helm-charts copy is deprecated).
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: tempo
+  namespace: kube-system
+spec:
+  repo: https://grafana-community.github.io/helm-charts
+  chart: tempo
+  version: 3.2.1
+  targetNamespace: observability
+  valuesContent: |-
+    fullnameOverride: tempo
+    tempo:
+      reportingEnabled: false
+      retention: 72h
+      # Receivers stay at the chart defaults: OTLP on 4317/4318 (used) plus Jaeger (unused, cluster-internal;
+      # the chart cannot render without it).
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 1Gi }
+    persistence:
+      enabled: true
+      size: 5Gi

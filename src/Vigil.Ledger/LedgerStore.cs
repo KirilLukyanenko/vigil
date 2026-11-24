@@ -51,6 +51,35 @@ public static class LedgerStore
         return true;
     }
 
+    /// <summary>
+    /// Creates and funds many customers in one statement (startup seeding must stay fast enough for the
+    /// Kubernetes startup probe). Same journal shape as <see cref="FundAsync"/>; customers already funded are skipped.
+    /// </summary>
+    public static async Task<int> FundManyAsync(NpgsqlTransaction tx, IReadOnlyList<Guid> customers, long amountMinor, string currency, CancellationToken ct)
+    {
+        Guid[] ids = [.. customers];
+        await tx.Connection!.ExecuteAsync(new CommandDefinition(
+            "INSERT INTO accounts (id, kind, currency, cached) SELECT unnest(@ids), 'customer', @currency, true ON CONFLICT (id) DO NOTHING",
+            new { ids, currency }, tx, cancellationToken: ct));
+        return await tx.Connection!.ExecuteScalarAsync<int>(new CommandDefinition(
+            """
+            WITH need AS (
+                SELECT a.id FROM accounts a
+                WHERE a.id = ANY(@ids)
+                  AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.payment_id = a.id AND e.operation = 'seed')),
+            entries AS (
+                INSERT INTO journal_entries (payment_id, operation) SELECT id, 'seed' FROM need RETURNING id, payment_id),
+            debits AS (
+                INSERT INTO postings (entry_id, account_id, amount_minor, currency) SELECT id, @funding, -@amountMinor, @currency FROM entries),
+            credits AS (
+                INSERT INTO postings (entry_id, account_id, amount_minor, currency) SELECT id, payment_id, @amountMinor, @currency FROM entries),
+            balances AS (
+                UPDATE accounts SET balance_minor = balance_minor + @amountMinor, version = version + 1
+                WHERE id IN (SELECT payment_id FROM entries) RETURNING 1)
+            SELECT count(*) FROM balances
+            """, new { ids, funding = FundingAccount(currency), amountMinor, currency }, tx, cancellationToken: ct));
+    }
+
     /// <summary>Moves the amount from the payer to holds, if the payer can cover it.</summary>
     public static async Task<ReserveOutcome> ReserveAsync(
         NpgsqlTransaction tx, Guid paymentId, Guid payer, Guid payee, long amountMinor, string currency, CancellationToken ct)

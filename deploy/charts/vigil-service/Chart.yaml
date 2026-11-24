@@ -1,0 +1,10 @@
+apiVersion: v2
+name: vigil-service
+description: One chart for every Vigil .NET service (payments, ledger, risk, cases, agent, simulator).
+type: application
+# Chart version only; the image is chosen per release with image.digest or image.tag (no default on purpose).
+version: 0.1.0
+kubeVersion: ">=1.34.0-0"
+home: https://github.com/KirilLukyanenko/vigil
+sources:
+  - https://github.com/KirilLukyanenko/vigil/tree/main/deploy/charts/vigil-service

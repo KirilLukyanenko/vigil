@@ -1,0 +1,23 @@
+# risk: deterministic real-time scoring with velocity features in Redis (ADR-006).
+name: risk
+
+image:
+  digest: ""
+  tag: ""
+
+kafka:
+  consumers:
+    - { group: risk, topics: [payments.events.v1] }   # RiskHandler.ConsumerGroup
+
+redis:
+  enabled: true
+
+resources:
+  requests: { cpu: 250m, memory: 192Mi }
+  limits: { memory: 384Mi }
+
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 6
+  lagThreshold: 100

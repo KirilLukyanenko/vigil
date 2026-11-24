@@ -1,0 +1,16 @@
+# simulator: synthetic traffic with labelled fraud patterns; a test tool, not part of the product (milestone 3).
+name: simulator
+
+image:
+  digest: ""
+  tag: ""
+
+# Talks to the payments API only; no Kafka, no database.
+kafka:
+  enabled: false
+
+dependsOn: [payments]
+
+# Not a production workload: no disruption budget.
+pdb:
+  enabled: false

@@ -63,12 +63,7 @@ internal static class Seeding
         if (configuration.GetValue("Ledger:SeedDemoAccounts", false))
         {
             await LedgerStore.EnsureSystemAccountsAsync(tx, DemoAccounts.Currency, ct);
-            int funded = 0;
-            foreach (Guid customer in DemoAccounts.Customers)
-            {
-                await LedgerStore.CreateAccountAsync(tx, customer, AccountKind.Customer, DemoAccounts.Currency, ct);
-                funded += await LedgerStore.FundAsync(tx, customer, DemoAccounts.OpeningBalanceMinor, DemoAccounts.Currency, ct) ? 1 : 0;
-            }
+            int funded = await LedgerStore.FundManyAsync(tx, DemoAccounts.Customers, DemoAccounts.OpeningBalanceMinor, DemoAccounts.Currency, ct);
             foreach (Guid merchant in DemoAccounts.Merchants)
             {
                 await LedgerStore.CreateAccountAsync(tx, merchant, AccountKind.Merchant, DemoAccounts.Currency, ct);

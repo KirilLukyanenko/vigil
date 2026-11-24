@@ -1,0 +1,55 @@
+# Argo CD (optional: install-platform.ps1 -ArgoCD). GitOps for the Vigil services: applicationset.yaml renders
+# deploy/charts/vigil-service with deploy/charts/values/<service>.yaml from the main branch.
+# Version: argo-cd chart 10.19.0 = Argo CD 3.6.2, latest on 2026-11-24 (https://github.com/argoproj/argo-helm).
+#
+# Lean install: no Dex (admin login only, reached through kubectl port-forward), no notifications controller.
+# The repository is private: install-platform.ps1 registers a read-only deploy key as a repository Secret.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: argo-cd
+  namespace: kube-system
+spec:
+  repo: https://argoproj.github.io/argo-helm
+  chart: argo-cd
+  version: 10.19.0
+  targetNamespace: argocd
+  valuesContent: |-
+    # Plain names (argocd-server, argocd-repo-server, ...) instead of argo-cd-argocd-*.
+    fullnameOverride: argocd
+    dex:
+      enabled: false
+    notifications:
+      enabled: false
+    configs:
+      params:
+        # TLS is not terminated by Argo CD: it is reached only through kubectl port-forward over the SSH tunnel.
+        server.insecure: true
+    controller:
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 768Mi }
+    repoServer:
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 512Mi }
+    server:
+      resources:
+        requests: { cpu: 50m, memory: 96Mi }
+        limits: { memory: 256Mi }
+    applicationSet:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }
+    redis:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 128Mi }

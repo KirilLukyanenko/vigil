@@ -119,6 +119,20 @@ public sealed class LedgerStoreTests(PostgresFixture db)
         Assert.True((await ReconciliationReport.RunAsync(db.DataSource, TimeProvider.System, Ct)).Healthy);
     }
 
+    [Fact]
+    public async Task Bulk_funding_is_balanced_and_runs_once_per_customer()
+    {
+        Guid[] customers = [.. Enumerable.Range(0, 50).Select(_ => Guid.NewGuid())];
+
+        int first = await InTx(tx => LedgerStore.FundManyAsync(tx, customers, 7_000, "PLN", Ct));
+        int second = await InTx(tx => LedgerStore.FundManyAsync(tx, customers, 7_000, "PLN", Ct));
+
+        Assert.Equal(50, first);
+        Assert.Equal(0, second);
+        Assert.Equal(7_000, await BalanceAsync(customers[17]));
+        Assert.True((await ReconciliationReport.RunAsync(db.DataSource, TimeProvider.System, Ct)).Healthy);
+    }
+
     internal async Task<(Guid Payer, Guid Merchant)> NewAccountsAsync(long balance)
     {
         Guid payer = Guid.NewGuid(), merchant = Guid.NewGuid();
