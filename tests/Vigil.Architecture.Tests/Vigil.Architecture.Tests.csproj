@@ -14,5 +14,6 @@
     <ProjectReference Include="../../src/Vigil.Ledger/Vigil.Ledger.csproj" />
     <ProjectReference Include="../../src/Vigil.Risk/Vigil.Risk.csproj" />
     <ProjectReference Include="../../src/Vigil.Cases/Vigil.Cases.csproj" />
+    <ProjectReference Include="../../src/Vigil.Agent/Vigil.Agent.csproj" />
   </ItemGroup>
 </Project>

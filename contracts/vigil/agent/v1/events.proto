@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package vigil.agent.v1;
+
+option csharp_namespace = "Vigil.Contracts.Agent.V1";
+
+// Topic agent.events.v1, key = payer account id.
+
+enum Recommendation {
+  RECOMMENDATION_UNSPECIFIED = 0;
+  RECOMMENDATION_APPROVE = 1;
+  RECOMMENDATION_DECLINE = 2;
+  // Not enough evidence either way: a human must look closely.
+  RECOMMENDATION_ESCALATE = 3;
+}
+
+// The AI investigator's advice on a case. Advice only: cases never acts on it without a human (ADR-006).
+message RecommendationMade {
+  string case_id = 1;
+  string payment_id = 2;
+  string payer_account_id = 3;
+  Recommendation recommendation = 4;
+  // 0.0 to 1.0, as stated by the model; calibrated against labels in evals, not trusted blindly.
+  double confidence = 5;
+  repeated string reasons = 6;
+  // What the agent looked at, e.g. "payer_recent_payments: 14 payments, none to this payee".
+  repeated string evidence = 7;
+  // The payment text tried to instruct the model.
+  bool injection_suspected = 8;
+  // Audit: what produced this and what it cost.
+  string model = 9;
+  string prompt_version = 10;
+  int64 input_tokens = 11;
+  int64 output_tokens = 12;
+  int64 cache_read_tokens = 13;
+  double cost_usd = 14;
+  int32 latency_ms = 15;
+  int32 tool_calls = 16;
+}

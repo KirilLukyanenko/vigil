@@ -66,5 +66,5 @@ The Kubernetes lab (a spot VM with k3s that is started for a session and stopped
 |---|---|
 | 1. Core money flow: payments API and saga, ledger, rule-based risk, outbox/inbox, Aspire, tests, CI | done |
 | 2. Platform: Helm, Strimzi, CloudNativePG, KEDA, Grafana stack, lab VM, load and chaos tests | in progress |
-| 3. AI investigator: cases service and analyst API (done); MCP tools, agent, analyst UI, labelled simulator, evals, shadow replay | in progress |
+| 3. AI investigator: cases service and analyst API, agent with read-only tools and recorded cost (done; not yet run against the real model); analyst UI, labelled simulator, evals, shadow replay | in progress |
 | 4. Dashboards, demo script, write-up | planned |

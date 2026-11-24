@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Vigil.Agent/Vigil.Agent.csproj" />
     <Project Path="src/Vigil.AppHost/Vigil.AppHost.csproj" />
     <Project Path="src/Vigil.Cases/Vigil.Cases.csproj" />
     <Project Path="src/Vigil.Contracts/Vigil.Contracts.csproj" />
@@ -10,6 +11,7 @@
     <Project Path="src/Vigil.ServiceDefaults/Vigil.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Vigil.Agent.Tests/Vigil.Agent.Tests.csproj" />
     <Project Path="tests/Vigil.Architecture.Tests/Vigil.Architecture.Tests.csproj" />
     <Project Path="tests/Vigil.Ledger.Tests/Vigil.Ledger.Tests.csproj" />
     <Project Path="tests/Vigil.Payments.Tests/Vigil.Payments.Tests.csproj" />

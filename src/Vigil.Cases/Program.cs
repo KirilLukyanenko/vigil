@@ -15,6 +15,7 @@ builder.Services.AddSingleton(dataSource);
 builder.Services.AddVigilMessaging(builder.Configuration, "cases");
 builder.Services.AddOutbox();
 builder.Services.AddKafkaConsumer<CaseHandler>(CaseHandler.ConsumerGroup, Topics.PaymentsEvents);
+builder.Services.AddKafkaConsumer<RecommendationHandler>(RecommendationHandler.ConsumerGroup, Topics.AgentEvents);
 builder.Services.AddHealthChecks().AddAsyncCheck("casesdb", async ct =>
 {
     await using NpgsqlConnection c = await dataSource.OpenConnectionAsync(ct);

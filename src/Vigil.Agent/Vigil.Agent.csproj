@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <ContainerRepository>vigil-agent</ContainerRepository>
+    <ContainerUser>app</ContainerUser>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Vigil.ServiceDefaults/Vigil.ServiceDefaults.csproj" />
+    <ProjectReference Include="../Vigil.Messaging/Vigil.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vigil.Agent.Tests" />
+  </ItemGroup>
+</Project>

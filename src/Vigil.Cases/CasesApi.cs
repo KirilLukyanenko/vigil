@@ -40,22 +40,46 @@ public static class CasesApi
 
     public static void MapCasesApi(this WebApplication app)
     {
-        app.MapGet("/cases", async (string? status, NpgsqlDataSource dataSource, CancellationToken ct) =>
+        app.MapGet("/cases", async (string? status, Guid? payer, NpgsqlDataSource dataSource, CancellationToken ct) =>
         {
             await using NpgsqlConnection c = await dataSource.OpenConnectionAsync(ct);
-            var cases = await c.QueryAsync<CaseView>(new CommandDefinition(
-                $"SELECT {Columns} FROM cases WHERE status = @status ORDER BY review_deadline LIMIT 200",
-                new { status = status ?? "open" }, cancellationToken: ct));
+            var cases = payer is { } p
+                ? await c.QueryAsync<CaseView>(new CommandDefinition(
+                    $"SELECT {Columns} FROM cases WHERE payer_account_id = @p ORDER BY created_at DESC LIMIT 50",
+                    new { p }, cancellationToken: ct))
+                : await c.QueryAsync<CaseView>(new CommandDefinition(
+                    $"SELECT {Columns} FROM cases WHERE status = @status ORDER BY review_deadline LIMIT 200",
+                    new { status = status ?? "open" }, cancellationToken: ct));
             return Results.Ok(cases);
-        }).WithSummary("Cases by status (open by default), most urgent first.");
+        }).WithSummary("Cases by status (open by default), most urgent first; or all cases of one payer (?payer=).");
 
         app.MapGet("/cases/{id:guid}", async (Guid id, NpgsqlDataSource dataSource, CancellationToken ct) =>
         {
             await using NpgsqlConnection c = await dataSource.OpenConnectionAsync(ct);
             CaseView? found = await c.QuerySingleOrDefaultAsync<CaseView>(new CommandDefinition(
                 $"SELECT {Columns} FROM cases WHERE id = @id", new { id }, cancellationToken: ct));
-            return found is null ? Results.NotFound() : Results.Ok(found);
+            if (found is null)
+            {
+                return Results.NotFound();
+            }
+            var recommendations = await c.QueryAsync(new CommandDefinition(
+                """
+                SELECT prompt_version AS "promptVersion", recommendation, confidence, reasons, evidence,
+                       injection_suspected AS "injectionSuspected", model, cost_usd AS "costUsd",
+                       latency_ms AS "latencyMs", tool_calls AS "toolCalls", created_at AS "createdAt"
+                FROM recommendations WHERE case_id = @id ORDER BY created_at
+                """, new { id }, cancellationToken: ct));
+            return Results.Ok(new { @case = found, recommendations });
         });
+
+        app.MapGet("/agent/spend", async (NpgsqlDataSource dataSource, CancellationToken ct) =>
+        {
+            await using NpgsqlConnection c = await dataSource.OpenConnectionAsync(ct);
+            double today = await c.ExecuteScalarAsync<double>(new CommandDefinition(
+                "SELECT COALESCE(sum(cost_usd), 0) FROM recommendations WHERE created_at >= date_trunc('day', now())",
+                cancellationToken: ct));
+            return Results.Ok(new { todayUsd = today });
+        }).WithSummary("What the AI investigator spent today (UTC), from recorded recommendations.");
 
         app.MapPost("/cases/{id:guid}/decision", DecideAsync)
             .WithSummary("Approve or decline an open case. 409 if it is already closed.");

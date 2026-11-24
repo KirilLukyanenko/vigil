@@ -59,7 +59,7 @@ jobs:
       id-token: write # keyless signing with cosign
     strategy:
       matrix:
-        service: [payments, ledger, risk]
+        service: [payments, ledger, risk, cases, agent]
     steps:
       - uses: actions/checkout@v5
       - name: Image name (registries need lowercase)

@@ -1,5 +1,6 @@
 using System.Reflection;
 using NetArchTest.Rules;
+using Vigil.Agent;
 using Vigil.Cases;
 using Vigil.Ledger;
 using Vigil.Payments;
@@ -12,7 +13,7 @@ namespace Vigil.Architecture.Tests;
 public sealed class BoundaryTests
 {
     private static readonly Assembly[] Services =
-        [typeof(PaymentSaga).Assembly, typeof(LedgerStore).Assembly, typeof(RiskRules).Assembly, typeof(CaseHandler).Assembly];
+        [typeof(PaymentSaga).Assembly, typeof(LedgerStore).Assembly, typeof(RiskRules).Assembly, typeof(CaseHandler).Assembly, typeof(AgentHandler).Assembly];
 
     [Fact]
     public void Services_share_only_contracts_and_infrastructure()
@@ -31,6 +32,17 @@ public sealed class BoundaryTests
         NetArchTest.Rules.TestResult result = Types.InAssembly(typeof(PaymentSaga).Assembly)
             .That().HaveName(nameof(PaymentSaga))
             .ShouldNot().HaveDependencyOnAny("Npgsql", "Dapper", "Confluent.Kafka", "Microsoft.AspNetCore")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, string.Join(", ", result.FailingTypeNames ?? []));
+    }
+
+    [Fact]
+    public void Agent_has_no_database_or_write_path()
+    {
+        // ADR-006: the agent reads through GET-only tools and publishes advice; it cannot touch a database.
+        NetArchTest.Rules.TestResult result = Types.InAssembly(typeof(AgentHandler).Assembly)
+            .ShouldNot().HaveDependencyOnAny("Npgsql", "Dapper")
             .GetResult();
 
         Assert.True(result.IsSuccessful, string.Join(", ", result.FailingTypeNames ?? []));

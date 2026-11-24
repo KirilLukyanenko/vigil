@@ -33,4 +33,14 @@ builder.AddDotnetProject("cases", "../Vigil.Cases/Vigil.Cases.csproj")
     .WithEnvironment("Kafka__EnsureTopics", "true")
     .WithExternalHttpEndpoints();
 
+// The investigator runs only when an Anthropic key is configured: dotnet user-secrets set Parameters:anthropic-key <key>
+// (in src/Vigil.AppHost). Without it, cases wait for analysts.
+IResourceBuilder<ParameterResource> anthropicKey = builder.AddParameter("anthropic-key", secret: true);
+builder.AddDotnetProject("agent", "../Vigil.Agent/Vigil.Agent.csproj")
+    .WithReference(kafka).WaitFor(kafka)
+    .WithEnvironment("Kafka__EnsureTopics", "true")
+    .WithEnvironment("services__payments__http__0", "http://localhost:5100")
+    .WithEnvironment("services__cases__http__0", "http://localhost:5103")
+    .WithEnvironment("Anthropic__ApiKey", anthropicKey);
+
 await builder.Build().RunAsync();

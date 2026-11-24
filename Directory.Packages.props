@@ -11,6 +11,7 @@
     <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="StackExchange.Redis" Version="3.4.35" />
+    <PackageVersion Include="Anthropic" Version="13.11.0" />
     <!-- Hosting and observability -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />

@@ -14,7 +14,8 @@ public static class MessageTypes
         Ledger.V1.CommandsReflection.Descriptor,
         Ledger.V1.EventsReflection.Descriptor,
         Risk.V1.EventsReflection.Descriptor,
-        Cases.V1.EventsReflection.Descriptor);
+        Cases.V1.EventsReflection.Descriptor,
+        Agent.V1.EventsReflection.Descriptor);
 
     public static string TypeName(IMessage message) => message.Descriptor.FullName;
 

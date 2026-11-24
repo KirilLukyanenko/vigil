@@ -39,6 +39,20 @@ public static class PaymentsApi
             .WithSummary("Accept a payment. Requires an Idempotency-Key header; repeating it with the same body returns the same response.");
         app.MapGet("/payments/{id:guid}", async (Guid id, NpgsqlDataSource dataSource, CancellationToken ct) =>
             await PaymentStore.GetAsync(dataSource, id, ct) is { } p ? Results.Ok(ToView(p)) : Results.NotFound());
+        app.MapGet("/accounts/{id:guid}/payments", async (Guid id, string? role, int? limit, NpgsqlDataSource dataSource, CancellationToken ct) =>
+        {
+            // Read-only history for the investigator and analysts: sent (role=payer, default) or received (role=payee).
+            string column = role == "payee" ? "payee_account_id" : "payer_account_id";
+            await using NpgsqlConnection c = await dataSource.OpenConnectionAsync(ct);
+            var rows = await c.QueryAsync(new CommandDefinition(
+                $"""
+                SELECT id AS "paymentId", payer_account_id AS "payerAccountId", payee_account_id AS "payeeAccountId",
+                       amount_minor AS "amountMinor", currency, status, rejection_reason AS "rejectionReason",
+                       risk_score AS "riskScore", created_at AS "createdAt"
+                FROM payments WHERE {column} = @id ORDER BY created_at DESC LIMIT @limit
+                """, new { id, limit = Math.Clamp(limit ?? 20, 1, 100) }, cancellationToken: ct));
+            return Results.Ok(rows);
+        }).WithSummary("Recent payments of an account, newest first. Read-only.");
         app.MapGet("/accounts/demo", () => Results.Ok(new
         {
             currency = DemoAccounts.Currency,
