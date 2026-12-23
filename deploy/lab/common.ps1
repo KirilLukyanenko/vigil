@@ -10,6 +10,12 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 $LabDir = $PSScriptRoot
+
+# The GCP project: -Project, or VIGIL_GCP_PROJECT, or the gitignored file deploy/lab/.project (one line).
+$projectFile = Join-Path $LabDir ".project"
+if (-not $Project -and (Test-Path $projectFile)) { $Project = (Get-Content $projectFile -TotalCount 1).Trim() }
+if (-not $Project) { throw "Which GCP project? Pass -Project, set VIGIL_GCP_PROJECT, or write its id to deploy/lab/.project." }
+
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $KubeconfigPath = Join-Path $LabDir ".kubeconfig"
 $PlatformDir = Join-Path $RepoRoot "deploy\platform"

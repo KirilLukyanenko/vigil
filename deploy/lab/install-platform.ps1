@@ -26,7 +26,7 @@ param(
     # vigil-argocd-deploy-key (read with your gcloud credentials; nothing is created in GCP).
     [switch] $ArgoCD,
     [string] $ArgoRepoKeyPath,
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Kubeconfig = (Join-Path $PSScriptRoot ".kubeconfig"),
     [int] $TimeoutMinutes = 20
 )

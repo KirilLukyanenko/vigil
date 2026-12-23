@@ -15,5 +15,6 @@ appsettings.*.local.json
 *.tfstate.*
 *.tfvars
 deploy/lab/.kubeconfig
+deploy/lab/.project
 # Load test output
 loadtest/results/

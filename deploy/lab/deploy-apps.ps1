@@ -35,7 +35,7 @@ param(
     [switch] $SecretsOnly,
     # Render and validate against the live API server (helm --dry-run=server) without changing anything.
     [switch] $DryRun,
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Kubeconfig = (Join-Path $PSScriptRoot ".kubeconfig"),
     [string] $Registry = "ghcr.io/kirillukyanenko",
     [string] $GhcrUser = "KirilLukyanenko",

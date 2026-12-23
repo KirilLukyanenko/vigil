@@ -26,7 +26,7 @@ param(
     [string] $SourceIp,
     [int] $GrafanaNodePort = 30300,
     [int] $ApiNodePort = 30080,
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Zone = "europe-central2-a",
     [string] $Instance = "vigil-lab",
     [string] $Network = "default",

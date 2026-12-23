@@ -13,7 +13,7 @@
   earlier start/stop cycles of the same day are not in the instance record.
 #>
 param(
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Zone = "europe-central2-a",
     [string] $Instance = "vigil-lab",
     [int] $LocalPort = 16443,

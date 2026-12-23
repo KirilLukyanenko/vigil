@@ -22,7 +22,7 @@
 param(
     # Keep the VM up for at least this many hours from now (keep-alive deadline read by the auto-stop timer).
     [ValidateRange(1, 24)] [int] $Hours = 4,
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Zone = "europe-central2-a",
     [string] $Instance = "vigil-lab",
     # 8 vCPU / 32 GB fits Kafka x3, Postgres, the Grafana stack and the services with headroom.

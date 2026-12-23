@@ -4,7 +4,7 @@
   while stopped. Bring it back with up.ps1 in a couple of minutes.
 #>
 param(
-    [string] $Project = "arbbot-xgp5f8",
+    [string] $Project = $env:VIGIL_GCP_PROJECT,
     [string] $Zone = "europe-central2-a",
     [string] $Instance = "vigil-lab",
     [int] $LocalPort = 16443

@@ -13,7 +13,7 @@ load and chaos tests and demos, and costs almost nothing while stopped. Everythi
 | Stop (disk kept) | `.\deploy\lab\down.ps1` | ~1 min |
 | Delete everything | `.\deploy\lab\destroy.ps1 -Confirm` | ~1 min |
 
-Prerequisites on the laptop: `gcloud` (logged in, access to project `arbbot-xgp5f8`), `kubectl`, Docker Desktop
+Prerequisites on the laptop: `gcloud` (logged in, with the project id in `VIGIL_GCP_PROJECT` or `deploy/lab/.project`), `kubectl`, Docker Desktop
 (Helm runs in a container for the app deploys; k6 runs in one locally). No Helm, k6 or Terraform install needed.
 
 ## What the lab is
@@ -109,7 +109,8 @@ kubectl port-forward -n observability svc/grafana 3000:80
 http://localhost:3000, user `admin`. Data sources: Prometheus (with exemplar links to traces), Tempo (traces,
 service map from the collector's service-graph metrics, links to logs), Loki (logs with trace links). Vigil's
 alert rules (`deploy/platform/observability/alerts.yaml`: unbalanced ledger, new dead letters, consumer lag,
-under-replicated partitions, the POST /payments latency SLO) are under Alerting > Alert rules; the lab has no
+under-replicated partitions, the POST /payments latency SLO, payments without a decision, server errors, volume drops,
+pods not ready or restarting) are under Alerting > Alert rules; the lab has no
 Alertmanager, so nothing pages.
 
 To show Grafana or the API to someone without the tunnel, `.\deploy\lab\expose.ps1` opens NodePorts to **one IP**
