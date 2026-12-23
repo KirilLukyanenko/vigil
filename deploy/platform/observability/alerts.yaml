@@ -26,20 +26,20 @@ spec:
             summary: "{{ $value }} accounts have a balance that differs from their postings"
     - name: vigil.payments
       rules:
-        # Accepted payments that do not reach Completed or Rejected. Replays (5% in the load test) and payments
-        # waiting for an analyst also have no final state yet, hence the wide margin.
-        - alert: PaymentsNotFinishing
+        # Accepted payments that get no decision (captured or sent to an analyst). Waiting for the analyst is normal
+        # and does not count. Idempotent replays (5% in the load test) are accepted twice, hence the wide margin.
+        - alert: PaymentsNotDecided
           expr: |
             (
               sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments", http_request_method="POST", http_response_status_code="202"}[5m]))
-              - (sum(rate(vigil_payments_time_to_final_seconds_count[5m])) or vector(0))
+              - (sum(rate(vigil_payments_transitions_total{to=~"Capturing|InReview"}[5m])) or vector(0))
             )
             / sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments", http_request_method="POST", http_response_status_code="202"}[5m]))
             > 0.3
           for: 2m
           labels: { severity: critical }
           annotations:
-            summary: "{{ $value | humanizePercentage }} of accepted payments are not reaching a final state"
+            summary: "{{ $value | humanizePercentage }} of accepted payments are not getting a decision"
         - alert: PaymentsServerErrors
           expr: |
             sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_response_status_code=~"5.."}[5m]))
