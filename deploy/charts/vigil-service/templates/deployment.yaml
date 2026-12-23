@@ -88,6 +88,12 @@ spec:
               value: {{ .Values.otel.endpoint | quote }}
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
               value: {{ .Values.otel.protocol | quote }}
+            - name: OTEL_TRACES_SAMPLER
+              value: parentbased_traceidratio
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.otel.tracesSampleRatio | quote }}
+            - name: Logging__LogLevel__Microsoft.AspNetCore
+              value: {{ .Values.otel.aspNetCoreLogLevel | quote }}
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: {{ printf "%s,service.version=%s" .Values.otel.resourceAttributes (include "vigil.version" .) | quote }}
             {{- range .Values.dependsOn }}

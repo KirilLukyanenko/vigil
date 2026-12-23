@@ -69,6 +69,10 @@ redis:
 otel:
   endpoint: http://otel-collector.observability.svc.cluster.local:4317
   protocol: grpc
+  # Every trace at 80 payments/s kept Tempo and the collector busy enough to starve the services on one node.
+  tracesSampleRatio: "0.1"
+  # Request logs repeat what the HTTP metrics and traces already say.
+  aspNetCoreLogLevel: Warning
   resourceAttributes: service.namespace=vigil,deployment.environment.name=lab
 
 # Other Vigil services this one calls over HTTP. Each entry gets an Aspire service-discovery variable

@@ -20,7 +20,7 @@ spec:
       # the chart cannot render without it).
       resources:
         requests: { cpu: 100m, memory: 256Mi }
-        limits: { memory: 1Gi }
+        limits: { memory: 3Gi }  # compacting load-test blocks was killed at 1Gi
     persistence:
       enabled: true
       size: 5Gi

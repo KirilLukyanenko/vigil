@@ -17,6 +17,62 @@ spec:
           annotations:
             summary: "Ledger has {{ $value }} unbalanced journal entries"
             description: "Money was created or destroyed. Stop and investigate before anything else (ADR-002)."
+        # An account's stored balance must equal the sum of its postings.
+        - alert: LedgerBalanceMismatch
+          expr: max(vigil_ledger_cached_balance_mismatches) > 0
+          for: 0m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $value }} accounts have a balance that differs from their postings"
+    - name: vigil.payments
+      rules:
+        # Accepted payments that do not reach Completed or Rejected. Replays (5% in the load test) and payments
+        # waiting for an analyst also have no final state yet, hence the wide margin.
+        - alert: PaymentsNotFinishing
+          expr: |
+            (
+              sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments", http_request_method="POST", http_response_status_code="202"}[5m]))
+              - (sum(rate(vigil_payments_time_to_final_seconds_count[5m])) or vector(0))
+            )
+            / sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments", http_request_method="POST", http_response_status_code="202"}[5m]))
+            > 0.3
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of accepted payments are not reaching a final state"
+        - alert: PaymentsServerErrors
+          expr: |
+            sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count{job="vigil/payments"}[5m]))
+            > 0.02
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of payments API requests fail with a server error"
+        # Either clients sent less, or requests no longer reach us. The alert cannot tell which.
+        - alert: PaymentsVolumeDropped
+          expr: |
+            sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments"}[5m]))
+            < 0.5 * sum(rate(http_server_request_duration_seconds_count{job="vigil/payments", http_route="/payments"}[5m] offset 10m))
+          for: 3m
+          labels: { severity: warning }
+          annotations:
+            summary: "Payment requests fell to {{ $value | humanize }} per second, less than half of 10 minutes ago"
+    - name: vigil.workloads
+      rules:
+        - alert: PodsNotReady
+          expr: |
+            kube_deployment_status_replicas_available{namespace="vigil"}
+            < on (namespace, deployment) kube_deployment_spec_replicas{namespace="vigil"}
+          for: 3m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.deployment }} has only {{ $value }} ready pods"
+        - alert: PodRestarting
+          expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~"vigil|data|kafka"}[10m])) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | humanize }} times in 10 minutes"
     - name: vigil.messaging
       rules:
         # Alert on new dead letters, not on DLQ depth: depth stays above zero until retention removes the
