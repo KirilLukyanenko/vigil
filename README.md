@@ -71,3 +71,7 @@ The Kubernetes lab (a spot VM with k3s that is started for a session and stopped
 | 2. Platform: Helm, Strimzi, CloudNativePG, KEDA, Grafana stack, lab VM (running end to end, smoke 7/7), load tests ([both SLOs met at 100/s on one node](docs/load-tests.md)); chaos tests | in progress |
 | 3. AI investigator: cases service and analyst API, agent with read-only tools and recorded cost; [labelled eval](docs/agent-runs.md): 31 of 32 acceptable, 0 fraud approved, 8 of 8 injections reported, $0.034 per case; repeat runs, shadow replay, analyst UI | in progress |
 | 4. Dashboards, demo script, write-up | planned |
+
+## License
+
+[MIT](LICENSE)
