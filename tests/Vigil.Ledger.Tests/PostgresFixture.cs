@@ -1,3 +1,4 @@
+using Dapper;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -19,13 +20,28 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
-        DataSource = NpgsqlDataSource.Create(_container.GetConnectionString());
-        await Migrator.RunAsync(DataSource, [typeof(Outbox).Assembly, typeof(LedgerStore).Assembly],
-            NullLogger.Instance, CancellationToken.None);
+        DataSource = await CreateMigratedAsync(_container.GetConnectionString());
+    }
+
+    /// <summary>A ledger of its own, for tests that damage the data on purpose.</summary>
+    public async Task<NpgsqlDataSource> CreateDatabaseAsync()
+    {
+        string name = $"ledger_{Guid.NewGuid():N}";
         await using NpgsqlConnection c = await DataSource.OpenConnectionAsync();
+        await c.ExecuteAsync($"CREATE DATABASE {name}");
+        return await CreateMigratedAsync(new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString);
+    }
+
+    internal static async Task<NpgsqlDataSource> CreateMigratedAsync(string connectionString)
+    {
+        NpgsqlDataSource dataSource = NpgsqlDataSource.Create(connectionString);
+        await Migrator.RunAsync(dataSource, [typeof(Outbox).Assembly, typeof(LedgerStore).Assembly],
+            NullLogger.Instance, CancellationToken.None);
+        await using NpgsqlConnection c = await dataSource.OpenConnectionAsync();
         await using NpgsqlTransaction tx = await c.BeginTransactionAsync();
         await LedgerStore.EnsureSystemAccountsAsync(tx, "PLN", CancellationToken.None);
         await tx.CommitAsync();
+        return dataSource;
     }
 
     public async ValueTask DisposeAsync()

@@ -10,7 +10,8 @@ Status: accepted (2026-11-24)
 - Holds are postings too: reserve moves funds from the payer's account to the holds account; capture moves them
   from holds to the payee; release moves them back. Nothing in the journal is ever updated or deleted.
 - The invariant is enforced three times: in the domain code, by a deferred constraint trigger in Postgres, and by
-  a reconciliation check that recomputes it and exports `vigil_ledger_unbalanced_entries` (must be 0).
+  a reconciliation check that recomputes it and exports `vigil_ledger_unbalanced_entries` (must be 0). How often it
+  reads what: ADR-012.
 - Each journal entry carries the payment id and the operation (reserve, capture, release) under a unique
   constraint, so a duplicate command can never post twice, even if the inbox were bypassed.
 

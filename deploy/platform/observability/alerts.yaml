@@ -24,6 +24,13 @@ spec:
           labels: { severity: critical }
           annotations:
             summary: "{{ $value }} accounts have a balance that differs from their postings"
+        # One replica checks for all (ADR-012). If none does, the two gauges above keep their last values.
+        - alert: LedgerReconciliationStale
+          expr: min(vigil_ledger_reconciliation_age_seconds) > 300
+          for: 0m
+          labels: { severity: warning }
+          annotations:
+            summary: "The ledger was last checked {{ $value | humanizeDuration }} ago (normally every 30 seconds)"
     - name: vigil.payments
       rules:
         # Accepted payments that get no decision (captured or sent to an analyst). Waiting for the analyst is normal

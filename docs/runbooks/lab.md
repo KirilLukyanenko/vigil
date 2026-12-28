@@ -108,7 +108,7 @@ kubectl port-forward -n observability svc/grafana 3000:80
 
 http://localhost:3000, user `admin`. Data sources: Prometheus (with exemplar links to traces), Tempo (traces,
 service map from the collector's service-graph metrics, links to logs), Loki (logs with trace links). Vigil's
-alert rules (`deploy/platform/observability/alerts.yaml`: unbalanced ledger, new dead letters, consumer lag,
+alert rules (`deploy/platform/observability/alerts.yaml`: unbalanced ledger, stale reconciliation, new dead letters, consumer lag,
 under-replicated partitions, the POST /payments latency SLO, payments without a decision, server errors, volume drops,
 pods not ready or restarting) are under Alerting > Alert rules; the lab has no
 Alertmanager, so nothing pages.

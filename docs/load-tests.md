@@ -37,6 +37,13 @@ reservation. Open holds (20 158) equal the payments still in review (20 158): ea
    hostname, k3s registered a second node and the Postgres and Kafka volumes, pinned to the first, could not mount.
    The node name is now fixed on first boot; after the fix the cluster came back with all data.
 
+## 2026-12-28: cost of the reconciliation
+
+With 2.4 million postings on the lab, the periodic check took about 3 s in every ledger replica every 30 s, and ran
+into its 30 s timeout when the node was short of CPU. It now runs in one replica and reads only new postings: 60 ms
+instead of 2.3 s in a local measurement, and flat as history grows. Numbers and design:
+[ADR-012](adr/012-incremental-reconciliation.md). The SLO runs above were made with the old check.
+
 ## Not yet measured
 
 300/s within the SLOs (needs the tail fixes above, or a second node), chaos runs (Chaos Mesh is not installed yet),

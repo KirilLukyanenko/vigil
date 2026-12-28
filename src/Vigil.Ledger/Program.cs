@@ -15,6 +15,8 @@ builder.Services.AddSingleton(dataSource);
 builder.Services.AddVigilMessaging(builder.Configuration, "ledger");
 builder.Services.AddOutbox();
 builder.Services.AddKafkaConsumer<LedgerCommandHandler>(LedgerCommandHandler.ConsumerGroup, Topics.LedgerCommands);
+builder.Services.AddSingleton(builder.Configuration.GetSection("Ledger:Reconciliation").Get<ReconciliationOptions>() ?? new ReconciliationOptions());
+builder.Services.AddSingleton<Reconciler>();
 builder.Services.AddHostedService<ReconciliationService>();
 builder.Services.AddHealthChecks().AddAsyncCheck("ledgerdb", async ct =>
 {

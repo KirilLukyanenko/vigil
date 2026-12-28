@@ -14,4 +14,6 @@ Status: accepted (2026-11-24)
 | AI | Agent decisions against labelled cases, injection cases, cost and latency | eval harness |
 
 The oracle for load and chaos tests is the reconciliation check: after the run, every accepted payment has reached
-a final state, every journal entry balances, and no payment was captured twice.
+a final state, every journal entry balances, and no payment was captured twice. It is the full check
+(`GET /reconciliation`, `ReconciliationReport.RunAsync`), which reads the whole journal, not the periodic incremental
+one (ADR-012).
